@@ -281,6 +281,62 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 | Strategy         | Crop strategy and maturity planning workflows                          | [`strategy/INDEX.md`](strategy/INDEX.md)                 |
 | Weather          | NASA POWER weather ingestion and downstream weather analysis           | [`weather/INDEX.md`](weather/INDEX.md)                   |
 
+## Assignment 3: Field-Season Storylines
+
+The [`field-season-storyline`](eda/field-season-storyline/GUIDE.md) skill makes one
+image per growing season for one field. Each image has four panels on a shared
+date axis (Apr 15 to Oct 15): NDVI, rainfall, temperature extremes, and
+cumulative GDD, with key events marked and short captions generated from the data.
+
+Selected field: `ia-r1` (grower `iowa-grower`). The main example year is 2024,
+corn in the CDL table, because it had the most clear satellite images.
+
+| Year | CDL crop | Clear NDVI images | Dashboard image |
+|---|---|---|---|
+| 2021 | Soybeans | 4 | [ia-r1_2021.png](eda/field-season-storyline/examples/ia-r1/output/ia-r1_2021.png) |
+| 2022 | Corn | 4 | [ia-r1_2022.png](eda/field-season-storyline/examples/ia-r1/output/ia-r1_2022.png) |
+| 2023 | Soybeans | 3 | [ia-r1_2023.png](eda/field-season-storyline/examples/ia-r1/output/ia-r1_2023.png) |
+| 2024 | Corn | 7 | [ia-r1_2024.png](eda/field-season-storyline/examples/ia-r1/output/ia-r1_2024.png) |
+| 2025 | Soybeans | 6 | [ia-r1_2025.png](eda/field-season-storyline/examples/ia-r1/output/ia-r1_2025.png) |
+
+**Inputs** (under `data-pipeline/growers/iowa-grower/farms/<farm>/`)
+
+- `fields/ia-r1/satellite/sentinel/`: Sentinel-2 NDVI, red, near-infrared and cloud-mask files
+- `fields/ia-r1/weather/daily_weather.csv`: daily rain (`PRECTOTCORR`), high (`T2M_MAX`) and low (`T2M_MIN`)
+- `fields/ia-r1/boundary/field_boundary.geojson`: field outline
+- `derived/tables/*_YYYY_cdl.csv`: crop for each year
+
+**Weather metrics:** daily and season rain, days with 25 mm or more, longest dry
+spell (under 1 mm a day), longest run of days at 32°C or hotter, and cumulative
+GDD (base 10°C, high capped at 30°C, low raised to 10°C).
+
+**Rerun** from the repository root:
+
+```bash
+export DATA_PIPELINE_DATA_ROOT="$HOME/my-farm-advisor-runtime"
+"$DATA_PIPELINE_DATA_ROOT/data-pipeline/.venv/bin/python" \
+  my-farm-advisor/eda/field-season-storyline/src/run_storyline.py \
+  --grower iowa-grower --field ia-r1
+```
+
+Add `--year 2024` for one season. Dependencies are in
+[`requirements.txt`](eda/field-season-storyline/requirements.txt).
+
+**Image path relative to data-pipeline:**
+`growers/iowa-grower/derived/storylines/ia-r1_<YEAR>.png`. Copies are in this
+repository at [`eda/field-season-storyline/examples/ia-r1/output/`](eda/field-season-storyline/examples/ia-r1/output/), with the
+detected events in `ia-r1_events.json`.
+
+**Known data limits**
+
+- NDVI is sparse: 3 to 7 clear images per season. The true peak or drop
+  could fall between two images, so NDVI event dates are approximate.
+- NDVI files from 2022 on were too low because a Sentinel-2 processing offset was
+  not removed. The skill corrects this from the red and near-infrared files.
+- The weather comes from a gridded product, not a gauge in the field.
+- GDD starts on Apr 15, not on the planting date, which is not in the data.
+- The images show what happened together. They do not prove that weather caused a change in NDVI.
+
 ## Typical Workflow
 
 ```mermaid

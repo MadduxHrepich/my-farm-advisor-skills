@@ -1,0 +1,366 @@
+{
+  "field_id": "ia-r1",
+  "storyline_window": "Apr 15 - Oct 15",
+  "definitions": {
+    "heavy_rain_days": "largest 2 days with PRECTOTCORR \u2265 25 mm",
+    "heat_run": "longest run of days with Tmax \u2265 32\u00b0C",
+    "dry_spell": "longest run of days with rain < 1 mm, reported when \u2265 10 days",
+    "peak_ndvi": "kept NDVI scene with maximum field mean NDVI in Jun 1 \u2013 Sep 15",
+    "ndvi_change": "largest absolute change between consecutive kept NDVI scenes, reported when \u2265 0.15"
+  },
+  "years": {
+    "2021": {
+      "year": 2021,
+      "crop_name": "Soybeans",
+      "png": "ia-r1_2021.png",
+      "coverage": {
+        "season_days": 184,
+        "missing_weather_days": 0,
+        "ndvi_scenes_used": 4
+      },
+      "events": [
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2021-08-27",
+          "value_mm": 47.34,
+          "label": "47.3 mm rain"
+        },
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2021-07-14",
+          "value_mm": 27.09,
+          "label": "27.1 mm rain"
+        },
+        {
+          "type": "heat_run",
+          "panel": "temp",
+          "date": "2021-06-04",
+          "start_date": "2021-06-04",
+          "end_date": "2021-06-11",
+          "days": 8,
+          "max_tmax_c": 36.44,
+          "label": "8 days Tmax \u226532\u00b0C"
+        },
+        {
+          "type": "dry_spell",
+          "panel": "rain",
+          "date": "2021-05-31",
+          "start_date": "2021-05-31",
+          "end_date": "2021-06-10",
+          "days": 11,
+          "label": "11-day dry spell"
+        },
+        {
+          "type": "peak_ndvi",
+          "panel": "ndvi",
+          "date": "2021-08-22",
+          "value": 0.8791,
+          "std_ndvi": 0.0534,
+          "clear_pct": 100.0,
+          "label": "Peak NDVI 0.88"
+        },
+        {
+          "type": "ndvi_change",
+          "panel": "ndvi",
+          "date": "2021-09-28",
+          "start_date": "2021-08-22",
+          "end_date": "2021-09-28",
+          "delta": -0.5525,
+          "direction": "drop",
+          "from_value": 0.8791,
+          "to_value": 0.3266,
+          "label": "NDVI drop 0.55"
+        }
+      ],
+      "captions": [
+        "Peak NDVI 0.88 on Aug 22 (100% clear).",
+        "Season rain totalled 457.6 mm; 3 days reached 25 mm or more.",
+        "Longest Tmax \u226532\u00b0C run was 8 days, Jun 04 to Jun 11.",
+        "Longest dry spell (<1 mm) was 11 days, ending Jun 10.",
+        "Cumulative GDD reached 1840\u00b0C-days (Tmax cap 30\u00b0C, Tmin floor 10\u00b0C, base 10\u00b0C)."
+      ]
+    },
+    "2022": {
+      "year": 2022,
+      "crop_name": "Corn",
+      "png": "ia-r1_2022.png",
+      "coverage": {
+        "season_days": 184,
+        "missing_weather_days": 0,
+        "ndvi_scenes_used": 4
+      },
+      "events": [
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2022-08-06",
+          "value_mm": 44.94,
+          "label": "44.9 mm rain"
+        },
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2022-07-05",
+          "value_mm": 32.7,
+          "label": "32.7 mm rain"
+        },
+        {
+          "type": "heat_run",
+          "panel": "temp",
+          "date": "2022-07-31",
+          "start_date": "2022-07-31",
+          "end_date": "2022-08-03",
+          "days": 4,
+          "max_tmax_c": 38.77,
+          "label": "4 days Tmax \u226532\u00b0C"
+        },
+        {
+          "type": "dry_spell",
+          "panel": "rain",
+          "date": "2022-07-11",
+          "start_date": "2022-07-11",
+          "end_date": "2022-07-22",
+          "days": 12,
+          "label": "12-day dry spell"
+        },
+        {
+          "type": "peak_ndvi",
+          "panel": "ndvi",
+          "date": "2022-09-03",
+          "value": 0.8747,
+          "std_ndvi": 0.0409,
+          "clear_pct": 100.0,
+          "label": "Peak NDVI 0.87"
+        },
+        {
+          "type": "ndvi_change",
+          "panel": "ndvi",
+          "date": "2022-07-20",
+          "start_date": "2022-06-23",
+          "end_date": "2022-07-20",
+          "delta": 0.1796,
+          "direction": "rise",
+          "from_value": 0.6722,
+          "to_value": 0.8517,
+          "label": "NDVI rise 0.18"
+        }
+      ],
+      "captions": [
+        "Peak NDVI 0.87 on Sep 03 (100% clear).",
+        "Season rain totalled 442.7 mm; 2 days reached 25 mm or more.",
+        "Longest Tmax \u226532\u00b0C run was 4 days, Jul 31 to Aug 03.",
+        "Longest dry spell (<1 mm) was 12 days, ending Jul 22.",
+        "Cumulative GDD reached 1752\u00b0C-days (Tmax cap 30\u00b0C, Tmin floor 10\u00b0C, base 10\u00b0C)."
+      ]
+    },
+    "2023": {
+      "year": 2023,
+      "crop_name": "Soybeans",
+      "png": "ia-r1_2023.png",
+      "coverage": {
+        "season_days": 184,
+        "missing_weather_days": 0,
+        "ndvi_scenes_used": 3
+      },
+      "events": [
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2023-10-12",
+          "value_mm": 37.61,
+          "label": "37.6 mm rain"
+        },
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2023-08-06",
+          "value_mm": 34.9,
+          "label": "34.9 mm rain"
+        },
+        {
+          "type": "heat_run",
+          "panel": "temp",
+          "date": "2023-07-31",
+          "start_date": "2023-07-31",
+          "end_date": "2023-08-05",
+          "days": 6,
+          "max_tmax_c": 35.32,
+          "label": "6 days Tmax \u226532\u00b0C"
+        },
+        {
+          "type": "dry_spell",
+          "panel": "rain",
+          "date": "2023-08-26",
+          "start_date": "2023-08-26",
+          "end_date": "2023-09-14",
+          "days": 20,
+          "label": "20-day dry spell"
+        },
+        {
+          "type": "peak_ndvi",
+          "panel": "ndvi",
+          "date": "2023-08-12",
+          "value": 0.9288,
+          "std_ndvi": 0.0411,
+          "clear_pct": 100.0,
+          "label": "Peak NDVI 0.93"
+        }
+      ],
+      "captions": [
+        "Peak NDVI 0.93 on Aug 12 (100% clear).",
+        "Season rain totalled 487.4 mm; 6 days reached 25 mm or more.",
+        "Longest Tmax \u226532\u00b0C run was 6 days, Jul 31 to Aug 05.",
+        "Longest dry spell (<1 mm) was 20 days, ending Sep 14.",
+        "Cumulative GDD reached 1826\u00b0C-days (Tmax cap 30\u00b0C, Tmin floor 10\u00b0C, base 10\u00b0C)."
+      ]
+    },
+    "2024": {
+      "year": 2024,
+      "crop_name": "Corn",
+      "png": "ia-r1_2024.png",
+      "coverage": {
+        "season_days": 184,
+        "missing_weather_days": 0,
+        "ndvi_scenes_used": 7
+      },
+      "events": [
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2024-06-22",
+          "value_mm": 60.39,
+          "label": "60.4 mm rain"
+        },
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2024-05-21",
+          "value_mm": 45.36,
+          "label": "45.4 mm rain"
+        },
+        {
+          "type": "heat_run",
+          "panel": "temp",
+          "date": "2024-08-26",
+          "start_date": "2024-08-26",
+          "end_date": "2024-08-26",
+          "days": 1,
+          "max_tmax_c": 32.27,
+          "label": "1 day Tmax \u226532\u00b0C"
+        },
+        {
+          "type": "dry_spell",
+          "panel": "rain",
+          "date": "2024-09-20",
+          "start_date": "2024-09-20",
+          "end_date": "2024-10-15",
+          "days": 26,
+          "label": "26-day dry spell"
+        },
+        {
+          "type": "peak_ndvi",
+          "panel": "ndvi",
+          "date": "2024-08-31",
+          "value": 0.849,
+          "std_ndvi": 0.0751,
+          "clear_pct": 100.0,
+          "label": "Peak NDVI 0.85"
+        },
+        {
+          "type": "ndvi_change",
+          "panel": "ndvi",
+          "date": "2024-07-12",
+          "start_date": "2024-06-14",
+          "end_date": "2024-07-12",
+          "delta": 0.4702,
+          "direction": "rise",
+          "from_value": 0.3366,
+          "to_value": 0.8067,
+          "label": "NDVI rise 0.47"
+        }
+      ],
+      "captions": [
+        "Peak NDVI 0.85 on Aug 31 (100% clear).",
+        "Season rain totalled 774.7 mm; 7 days reached 25 mm or more.",
+        "Longest Tmax \u226532\u00b0C run was 1 day, Aug 26 to Aug 26.",
+        "Longest dry spell (<1 mm) was 26 days, ending Oct 15.",
+        "Cumulative GDD reached 1672\u00b0C-days (Tmax cap 30\u00b0C, Tmin floor 10\u00b0C, base 10\u00b0C)."
+      ]
+    },
+    "2025": {
+      "year": 2025,
+      "crop_name": "Soybeans",
+      "png": "ia-r1_2025.png",
+      "coverage": {
+        "season_days": 184,
+        "missing_weather_days": 0,
+        "ndvi_scenes_used": 6
+      },
+      "events": [
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2025-08-17",
+          "value_mm": 41.19,
+          "label": "41.2 mm rain"
+        },
+        {
+          "type": "heavy_rain",
+          "panel": "rain",
+          "date": "2025-07-05",
+          "value_mm": 37.9,
+          "label": "37.9 mm rain"
+        },
+        {
+          "type": "heat_run",
+          "panel": "temp",
+          "date": "2025-06-20",
+          "start_date": "2025-06-20",
+          "end_date": "2025-06-22",
+          "days": 3,
+          "max_tmax_c": 35.32,
+          "label": "3 days Tmax \u226532\u00b0C"
+        },
+        {
+          "type": "dry_spell",
+          "panel": "rain",
+          "date": "2025-05-02",
+          "start_date": "2025-05-02",
+          "end_date": "2025-05-15",
+          "days": 14,
+          "label": "14-day dry spell"
+        },
+        {
+          "type": "peak_ndvi",
+          "panel": "ndvi",
+          "date": "2025-08-28",
+          "value": 0.8709,
+          "std_ndvi": 0.0924,
+          "clear_pct": 87.6,
+          "label": "Peak NDVI 0.87"
+        },
+        {
+          "type": "ndvi_change",
+          "panel": "ndvi",
+          "date": "2025-09-27",
+          "start_date": "2025-08-28",
+          "end_date": "2025-09-27",
+          "delta": -0.5855,
+          "direction": "drop",
+          "from_value": 0.8709,
+          "to_value": 0.2853,
+          "label": "NDVI drop 0.59"
+        }
+      ],
+      "captions": [
+        "Peak NDVI 0.87 on Aug 28 (88% clear).",
+        "Season rain totalled 681.0 mm; 7 days reached 25 mm or more.",
+        "Longest Tmax \u226532\u00b0C run was 3 days, Jun 20 to Jun 22.",
+        "Longest dry spell (<1 mm) was 14 days, ending May 15.",
+        "Cumulative GDD reached 1763\u00b0C-days (Tmax cap 30\u00b0C, Tmin floor 10\u00b0C, base 10\u00b0C)."
+      ]
+    }
+  }
+}
