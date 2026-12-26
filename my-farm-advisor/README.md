@@ -281,6 +281,56 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 | Strategy         | Crop strategy and maturity planning workflows                          | [`strategy/INDEX.md`](strategy/INDEX.md)                 |
 | Weather          | NASA POWER weather ingestion and downstream weather analysis           | [`weather/INDEX.md`](weather/INDEX.md)                   |
 
+The field-level EDA workflow has a committed example report at
+[`eda/field-eda/examples/analysis-report/output/field_eda_report.md`](eda/field-eda/examples/analysis-report/output/field_eda_report.md);
+it compares boundaries, CDL rotation, and growing-season weather across the three growers.
+
+The grower dashboard workflow builds a per-grower Row Crop Intelligence Dashboard from
+runtime fields: NDVI scene means, season weather, and a SSURGO survey soil index become
+CSV tables plus one interactive HTML page, with optional 150 dpi storyline PNGs.
+See [`eda/grower-dashboard/GUIDE.md`](eda/grower-dashboard/GUIDE.md) and
+[`eda/grower-dashboard/DASHBOARD_INFO.md`](eda/grower-dashboard/DASHBOARD_INFO.md).
+
+```bash
+export DATA_PIPELINE_DATA_ROOT=~/my-farm-advisor-runtime
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  my-farm-advisor/eda/grower-dashboard/src/run_dashboard.py \
+  --grower iowa-grower --storyline-field ia-r1
+```
+
+Optional flags are `--out DIR` (must be inside the runtime `data-pipeline` folder) and
+`--dry-run` (prints planned outputs without writing). Default outputs are written under
+`${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/derived/dashboard/`:
+`dashboard.html`, `field_summary.csv`, `field_year_metrics.csv`, `ndvi_scenes.csv`, and
+`storylines/<FIELD>_<YEAR>.png` plus `storylines/<FIELD>_events.json` when
+`--storyline-field` is passed. Dependencies are listed in
+[`eda/grower-dashboard/requirements.txt`](eda/grower-dashboard/requirements.txt) (numpy,
+pandas, geopandas, rasterio, shapely, matplotlib, scipy, Pillow). The page loads D3, MapLibre
+and map imagery from the web, so it needs an internet connection.
+
+If a field is missing soil or satellite inputs, fetch them into the canonical runtime tree
+with the pipeline ingest scripts before rerunning the dashboard:
+
+- soil: [`data-pipeline/src/scripts/ingest/download_soil.py`](data-pipeline/src/scripts/ingest/download_soil.py)
+  (set `AG_GROWER_SLUG`, `AG_FARM_SLUG`, and optionally `AG_INVENTORY_CSV` and `AG_FORCE=1`)
+- satellite imagery: [`data-pipeline/src/scripts/ingest/download_satellite_imagery.py`](data-pipeline/src/scripts/ingest/download_satellite_imagery.py)
+  (set `AG_GROWER_SLUG`, `AG_FARM_SLUG`, `AG_FARM_NAME`, and optionally `AG_INVENTORY_CSV`
+  and `AG_FORCE=1`)
+
+For example, from the repository root with the same runtime virtualenv:
+
+```bash
+AG_GROWER_SLUG=iowa-grower AG_FARM_SLUG=<farm> \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  my-farm-advisor/data-pipeline/src/scripts/ingest/download_soil.py
+AG_GROWER_SLUG=iowa-grower AG_FARM_SLUG=<farm> AG_FARM_NAME="<Farm Name>" \
+  "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  my-farm-advisor/data-pipeline/src/scripts/ingest/download_satellite_imagery.py
+```
+
+The `--storyline-field` option also writes one image per season for that field.
+Assignment 3 is submitted on its own from the `assignment-3` branch.
+
 ## Typical Workflow
 
 ```mermaid
