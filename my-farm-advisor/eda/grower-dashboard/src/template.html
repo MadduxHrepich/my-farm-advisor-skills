@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row Crop Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root {
+  --pine: #12271f; --pine-2: #1c3b30; --pine-3: #2b5244; --on-pine: #edf2e6; --on-pine-2: #a9beb0;
+  --paper: #eef1e7; --sheet: #fafbf6; --line: #d3dac8; --ink: #15211b; --ink-2: #55645a;
+  --maize: #f0b429; --water: #2c73b3; --clay: #c2471b; --leaf: #1f7a43;
+  --text: "Barlow", "Segoe UI", system-ui, sans-serif; --display: "Barlow Semi Condensed", "Barlow", "Arial Narrow", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 400 15px/1.4 var(--text); color: var(--ink); background: var(--paper); display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+:focus-visible { outline: 3px solid var(--maize); outline-offset: 1px; }
+[hidden] { display: none !important; }
+
+.top { flex: 0 0 58px; display: flex; align-items: center; gap: 26px; padding: 0 18px; background: var(--pine); color: var(--on-pine); }
+.brand { display: flex; align-items: center; gap: 11px; font: 600 19px/1 var(--display); white-space: nowrap; }
+.brand svg { display: block; }
+.grower { display: block; font: 400 13px/1.2 var(--text); color: var(--on-pine-2); margin-top: 3px; }
+.nav { display: flex; align-self: stretch; gap: 2px; }
+.nav button { padding: 0 15px; font-weight: 500; color: var(--on-pine-2); border-bottom: 3px solid transparent; border-top: 3px solid transparent; }
+.nav button:hover { color: var(--on-pine); }
+.nav button[aria-current="page"] { color: #fff; border-bottom-color: var(--maize); }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.years { display: flex; background: var(--pine-2); border-radius: 5px; padding: 3px; }
+.years button { padding: 5px 11px; border-radius: 3px; font: 600 15px/1.2 var(--display); color: var(--on-pine-2); }
+.years button:hover { color: #fff; }
+.years button[aria-pressed="true"] { background: var(--on-pine); color: var(--pine); }
+.menu { position: relative; }
+.btn { padding: 8px 14px; border-radius: 5px; font-weight: 600; background: var(--maize); color: #221a02; white-space: nowrap; }
+.btn:hover { background: #ffc94a; }
+.btn.quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.btn.quiet:hover { background: var(--paper); }
+.menu-list { position: absolute; right: 0; top: calc(100% + 7px); z-index: 30; width: 268px; background: var(--sheet); color: var(--ink); border-radius: 6px; padding: 6px; box-shadow: 0 10px 34px rgba(10, 25, 18, .34); }
+.menu-list button { display: block; width: 100%; padding: 9px 11px; border-radius: 4px; font-weight: 500; }
+.menu-list button:hover { background: var(--paper); }
+.menu-list small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+
+main { flex: 1 1 auto; min-height: 0; position: relative; }
+.view { height: 100%; }
+
+.fields { display: grid; grid-template-columns: 304px minmax(0, 1fr) 356px; height: 100%; }
+.side { display: flex; flex-direction: column; min-height: 0; background: var(--sheet); }
+.side-head { padding: 13px 14px 11px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.side-head input, .side-head select, .pick { width: 100%; height: 36px; border: 1px solid #bcc6b1; border-radius: 5px; background: #fff; padding: 0 10px; }
+.side-head select { width: 116px; padding: 0 6px; }
+.list { overflow: auto; flex: 1; scrollbar-width: thin; }
+.item { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 9px 14px; border-bottom: 1px solid #e3e8da; border-left: 4px solid transparent; }
+.item:hover { background: #f0f3e8; }
+.item[aria-pressed="true"] { background: #e6ecdb; border-left-color: var(--maize); }
+.item canvas, .item .farm-mark { width: 54px; height: 48px; object-fit: contain; display: block; }
+.item b { display: block; font: 600 17px/1.15 var(--display); }
+.item span.sub { display: block; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .val { text-align: right; font: 600 18px/1.1 var(--display); }
+.item .val small { display: block; font: 400 12.5px/1.3 var(--text); color: var(--ink-2); }
+.empty { padding: 24px 16px; color: var(--ink-2); }
+
+.stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pine); }
+.map-wrap { position: relative; flex: 1 1 auto; min-height: 0; }
+#map { position: absolute; inset: 0; background: #1d2b22; }
+.map-ui { position: absolute; z-index: 5; }
+.tools { left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; max-width: calc(100% - 24px); }
+.layers { display: flex; background: rgba(18, 39, 31, .92); border-radius: 6px; padding: 4px; }
+.layers button { padding: 7px 13px; border-radius: 4px; color: #d5e0d5; font-weight: 500; }
+.layers button:hover { color: #fff; }
+.layers button[aria-pressed="true"] { background: var(--maize); color: #221a02; }
+.toggle { background: rgba(18, 39, 31, .92); color: var(--on-pine); border-radius: 6px; padding: 7px 12px 7px 10px; display: flex; gap: 8px; align-items: center; cursor: pointer; font-weight: 500; }
+.toggle input { accent-color: var(--maize); width: 16px; height: 16px; margin: 0; }
+.legend { left: 12px; bottom: 30px; max-width: calc(100% - 76px); background: rgba(18, 39, 31, .92); color: var(--on-pine); border-radius: 6px; padding: 9px 14px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.legend b { font-weight: 600; }
+.legend .scale { display: flex; align-items: center; gap: 9px; color: #dbe6db; white-space: nowrap; }
+.legend .bar { width: 130px; height: 11px; border-radius: 2px; }
+.legend .key { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.legend .key i { width: 13px; height: 13px; border-radius: 2px; flex: none; }
+.legend .key em { font-style: normal; color: #b9cabc; }
+.legend button { color: var(--maize); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.readout { right: 12px; top: 12px; background: rgba(18, 39, 31, .94); color: #fff; border-radius: 6px; padding: 8px 13px; font: 600 24px/1.05 var(--display); pointer-events: none; }
+.readout small { display: block; font: 400 13px/1.3 var(--text); color: #cfdccf; }
+.pin { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 5px; border-radius: 13px; background: rgba(18, 39, 31, .93); color: #fff; font: 600 14px/1.25 var(--display); box-shadow: 0 1px 5px rgba(0, 0, 0, .4); cursor: pointer; }
+.pin i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; }
+.pin:hover { background: #000; }
+.spot { width: 27px; height: 27px; border-radius: 50%; background: var(--clay); border: 2.5px solid #fff; color: #fff; font: 700 14px/22px var(--display); text-align: center; box-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-ctrl-bottom-right { z-index: 4; }
+
+.time { flex: 0 0 214px; background: var(--pine); color: var(--on-pine); padding: 9px 14px 5px; display: flex; flex-direction: column; }
+.time-head { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.time-head h2 { font: 600 17px/1.2 var(--display); }
+.time-head p { color: var(--on-pine-2); font-size: 14px; }
+.time-head .keys { margin-left: auto; display: flex; gap: 15px; font-size: 13px; color: #c4d3c7; }
+.keys i { display: inline-block; vertical-align: middle; margin-right: 6px; width: 16px; height: 3px; }
+.play { width: 32px; height: 32px; border-radius: 50%; background: var(--maize); display: grid; place-items: center; flex: none; }
+.play:hover { background: #ffc94a; }
+#timeline { flex: 1; min-height: 0; }
+#timeline svg { display: block; width: 100%; height: 100%; }
+svg text { font-family: var(--text); }
+
+.inspect { overflow: auto; scrollbar-width: thin; border-left: 1px solid var(--line); }
+.block { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.block h2 { font: 700 27px/1.05 var(--display); }
+.block h3 { font: 600 17px/1.2 var(--display); margin-bottom: 7px; }
+.lede { color: var(--ink-2); margin-top: 3px; }
+.reading { display: flex; align-items: baseline; gap: 12px; margin-top: 12px; }
+.reading strong { font: 700 46px/.95 var(--display); letter-spacing: -.01em; }
+.reading span { color: var(--ink-2); line-height: 1.3; }
+.note { color: var(--ink-2); font-size: 14px; margin-top: 8px; }
+.spots { list-style: none; margin-top: 10px; }
+.spots button { display: grid; grid-template-columns: 27px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 6px 4px; border-radius: 4px; }
+.spots button:hover { background: var(--paper); }
+.spots .spot { box-shadow: none; border-color: var(--clay); width: 25px; height: 25px; line-height: 20px; }
+.spots small { display: block; font-size: 13px; color: var(--ink-2); }
+.spots em { font-style: normal; font-weight: 600; }
+.stack { display: flex; height: 20px; gap: 2px; margin: 4px 0 8px; }
+.stack i { display: block; min-width: 3px; }
+.rows { width: 100%; border-collapse: collapse; }
+.rows td, .rows th { padding: 5px 0; border-bottom: 1px solid #e3e8da; text-align: right; font-weight: 500; }
+.rows tr:last-child td, .rows tr:last-child th { border-bottom: 0; }
+.rows th { text-align: left; font-weight: 400; }
+.rows thead th { color: var(--ink-2); font-size: 13px; text-align: right; }
+.rows thead th:first-child { text-align: left; }
+.rows .sw { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 2px; }
+.todo { list-style: none; }
+.todo label { display: grid; grid-template-columns: 20px 1fr; gap: 9px; padding: 5px 0; cursor: pointer; }
+.todo input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--leaf); }
+.todo input:checked + span { color: var(--ink-2); text-decoration: line-through; }
+.first { list-style: none; counter-reset: n; }
+.first button { width: 100%; padding: 10px 0; border-bottom: 1px solid #e3e8da; display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: center; }
+.first li:last-child button { border-bottom: 0; }
+.first button:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.first canvas { width: 58px; height: 52px; object-fit: contain; }
+.first b { font: 600 18px/1.2 var(--display); }
+.first span { display: block; color: var(--ink-2); font-size: 14px; }
+.facts { list-style: none; }
+.facts li { padding: 7px 0; border-bottom: 1px solid #e3e8da; }
+.facts li:last-child { border-bottom: 0; }
+
+.page { height: 100%; overflow: auto; padding: 22px 28px 40px; }
+.page-head { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+.page-head h1 { font: 700 31px/1.05 var(--display); }
+.page-head p { color: var(--ink-2); max-width: 118ch; font-size: 16px; margin-top: 5px; }
+.page-head > div:first-child { flex: 1 1 420px; }
+.page-head .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.pick { width: 170px; font-weight: 600; }
+.sheet { background: var(--sheet); border-top: 3px solid var(--pine-3); padding: 16px 18px; }
+.sheet > h2 { font: 600 20px/1.2 var(--display); }
+.sheet > h2 + p { color: var(--ink-2); margin-bottom: 10px; }
+.two { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 20px; }
+.compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 390px) minmax(0, 1fr); background: var(--pine); color: var(--on-pine); }
+.compare figure { padding: 18px; display: flex; flex-direction: column; min-width: 0; }
+.compare figcaption { font: 700 25px/1.1 var(--display); }
+.compare figcaption small { display: block; font: 400 14.5px/1.4 var(--text); color: var(--on-pine-2); }
+.compare .plate { height: 370px; display: grid; place-items: center; }
+.compare .mid { background: var(--sheet); color: var(--ink); padding: 14px 18px; }
+.compare .mid th { text-align: center; color: var(--ink-2); font-weight: 400; font-size: 14px; }
+.compare .mid td { font: 600 18px/1.3 var(--display); width: 27%; }
+.compare .mid td:first-child { text-align: left; }
+.compare .mid td.lead { color: var(--leaf); }
+.compare .mid td.lead::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--leaf); margin-left: 6px; vertical-align: middle; }
+.compare .mid td.lead:first-child::after { display: none; }
+.compare .mid td.lead:first-child::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--leaf); margin-right: 6px; vertical-align: middle; }
+.matrix { width: 100%; border-collapse: separate; border-spacing: 2px; }
+.matrix th { font-weight: 500; color: var(--ink-2); font-size: 14px; text-align: left; padding: 4px 6px; }
+.matrix thead th { text-align: center; }
+.matrix thead th:first-child { text-align: left; }
+.matrix td { padding: 0; }
+.matrix td button { width: 100%; padding: 7px 4px; text-align: center; font: 600 16px/1.2 var(--display); }
+.matrix td small { display: block; font: 400 12px/1.2 var(--text); }
+.matrix td button:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.matrix th button { font: 600 16px/1.2 var(--display); color: var(--ink); }
+.matrix th button:hover { text-decoration: underline; }
+.chart svg { display: block; width: 100%; }
+.full { width: 100%; border-collapse: collapse; }
+.full th { text-align: left; font-weight: 600; font-size: 14px; color: var(--ink-2); padding: 8px 10px 8px 0; border-bottom: 2px solid var(--line); }
+.full td { padding: 8px 10px 8px 0; border-bottom: 1px solid #e3e8da; }
+.full .num { text-align: right; }
+.limits { padding-left: 18px; }
+.limits li { margin-bottom: 9px; max-width: 74ch; }
+.gap { height: 20px; }
+.tip { position: fixed; z-index: 60; pointer-events: none; background: #0b1a14; color: #fff; padding: 7px 11px; border-radius: 5px; font-size: 14px; line-height: 1.35; max-width: 270px; }
+
+dialog { border: 0; padding: 0; width: min(860px, 94vw); max-height: 92vh; background: #fff; color: var(--ink); }
+dialog::backdrop { background: rgba(8, 20, 14, .66); }
+.report-bar { position: sticky; top: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.report { padding: 28px 34px 34px; }
+.report h1 { font: 700 34px/1 var(--display); }
+.report .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 26px; margin: 18px 0; }
+.report canvas { width: 100%; max-height: 330px; object-fit: contain; background: #e9ede1; padding: 12px; }
+.report h2 { font: 600 19px/1.2 var(--display); margin: 0 0 6px; }
+.report .full td, .report .full th { padding: 5px 10px 5px 0; }
+.report footer { margin-top: 16px; font-size: 13px; color: var(--ink-2); }
+
+@media (max-width: 1180px) {
+  .fields { grid-template-columns: 256px minmax(0, 1fr) 312px; }
+  .top { gap: 14px; } .nav button { padding: 0 10px; } .grower { display: none; }
+}
+@media (max-width: 900px) {
+  html, body { height: auto; }
+  .top { flex-wrap: wrap; padding: 10px 14px; flex-basis: auto; gap: 10px; }
+  .nav { order: 3; width: 100%; overflow-x: auto; height: 42px; }
+  .fields { display: block; height: auto; }
+  .stage { height: 82vh; } .list { max-height: 300px; } .inspect { border-left: 0; }
+  .time-head .keys { display: none; }
+  .readout { top: auto; bottom: 96px; }
+  .two, .compare, .report .grid { grid-template-columns: minmax(0, 1fr); }
+  .page { padding: 18px 14px; } .page-head .right { margin-left: 0; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: no-preference) { .item, .btn, .layers button { transition: background-color .12s; } }
+@media print {
+  body > *:not(dialog) { display: none !important; }
+  dialog { position: static; width: 100%; max-height: none; overflow: visible; }
+  .report-bar { display: none; } .report { padding: 0; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="6" fill="#f0b429"/><g fill="none" stroke="#12271f" stroke-width="3" stroke-linecap="round"><path d="M7 27C9 17 12 11 15 6"/><path d="M15 28C16 19 17 13 19 6"/><path d="M23 28C23 20 23 13 23 6"/><path d="M29 26C29 19 28 12 27 7"/></g></svg>
+    <div>Row Crop Intelligence<span class="grower" id="grower"></span></div>
+  </div>
+  <nav class="nav" id="nav" aria-label="Main"></nav>
+  <div class="top-right">
+    <div class="years" id="years" role="group" aria-label="Season"></div>
+    <div class="menu">
+      <button class="btn" id="export" aria-haspopup="true" aria-expanded="false">Export</button>
+      <div class="menu-list" id="export-list" hidden></div>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="view fields" id="view-fields" aria-label="Fields">
+    <aside class="side" aria-label="Field list">
+      <div class="side-head">
+        <input id="search" type="search" placeholder="Find a field" aria-label="Find a field or crop">
+        <select id="sort" aria-label="Sort fields"><option value="weak">Weak acres</option><option value="ndvi">Peak NDVI</option><option value="soil">Soil score</option><option value="name">Name</option></select>
+      </div>
+      <div class="list" id="list"></div>
+    </aside>
+    <div class="stage">
+      <div class="map-wrap" id="map-wrap">
+        <div id="map" role="region" aria-label="Field map"></div>
+        <div class="map-ui tools"><div class="layers" id="layers" role="group" aria-label="Map layer"></div>
+        <label class="toggle" id="spots-toggle"><input type="checkbox" id="show-spots" checked>Weak spots</label></div>
+        <div class="map-ui legend" id="legend"></div>
+        <div class="map-ui readout" id="readout" hidden></div>
+      </div>
+      <div class="time">
+        <div class="time-head" id="time-head"></div>
+        <div id="timeline"></div>
+      </div>
+    </div>
+    <aside class="side inspect" id="inspect" aria-label="Details" aria-live="polite"></aside>
+  </section>
+  <section class="page" id="view-compare" aria-label="Compare" hidden></section>
+  <section class="page" id="view-seasons" aria-label="Seasons" hidden></section>
+  <section class="page" id="view-soil" aria-label="Soil" hidden></section>
+  <section class="page" id="view-data" aria-label="Data" hidden></section>
+</main>
+<div class="tip" id="tip" hidden></div>
+<dialog id="report" aria-label="Field report"></dialog>
+<script type="application/json" id="data">__DASHBOARD_DATA_JSON__</script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const FIELDS = D.fields, IMG = D.imagery || {}, YEARS = D.meta.years.map(Number);
+const byId = new Map(FIELDS.map((f) => [f.field_id, f]));
+const shapes = new Map(D.geojson.features.map((f) => [f.properties.field_id, f]));
+const fieldYear = new Map(D.field_years.map((r) => [r.field_id + "|" + r.year, r]));
+const story = (D.storylines || {}).fields || {};
+const num = (v) => v !== null && v !== undefined && v !== "" && isFinite(v);
+const fmt = (v, d = 0) => num(v) ? Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "No data";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const day = d3.utcParse("%Y-%m-%d"), short = d3.utcFormat("%b %-d");
+const name = (id) => { const f = byId.get(id); return f && f.display_name || id; };
+const yr = (id, y = state.year) => fieldYear.get(id + "|" + y) || {};
+const weakOf = (id) => (IMG[id] || {}).weak;
+const meanOf = (key, y) => d3.mean(FIELDS, (f) => { const v = yr(f.field_id, y)[key]; return num(v) ? +v : undefined; });
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
+
+const VIGOR = ["#7a4420", "#cf9a4a", "#f3e9a0", "#7fba4b", "#14602f"];
+const PATTERN = ["#8a3f12", "#d9a86c", "#f1eee0", "#86b98a", "#17603a"];
+const DRAIN = { "Excessively drained": "#f6e7bf", "Somewhat excessively drained": "#efd79c", "Well drained": "#e2c27a", "Moderately well drained": "#b9bf86", "Somewhat poorly drained": "#77aab5", "Poorly drained": "#3a76a6", "Very poorly drained": "#1c3f6e" };
+const drainColor = (c) => DRAIN[c] || "#9aa39b";
+const PARTS = [["organic_matter", "Organic matter", 30, "#9a5b24"], ["available_water", "Available water", 25, "#2b7bbb"], ["ph", "pH", 25, "#c48a00"], ["drainage", "Drainage", 20, "#2e8b57"]];
+const ramp = (colors, lo = 0, hi = 1) => d3.scaleLinear(d3.range(colors.length).map((i) => lo + (hi - lo) * i / (colors.length - 1)), colors).interpolate(d3.interpolateLab).clamp(true);
+const css = (colors) => "linear-gradient(90deg," + colors.join(",") + ")";
+
+const VIEWS = [["fields", "Fields"], ["compare", "Compare"], ["seasons", "Seasons"], ["soil", "Soil"], ["data", "Data"]];
+const LAYERS = [["vigor", "Crop vigor"], ["pattern", YEARS.length + "-year pattern"], ["drainage", "Soil drainage"]];
+const state = { view: "fields", field: null, year: YEARS[YEARS.length - 1], date: null, layer: "vigor", spots: true, stretch: true, sort: "weak", a: null, b: null };
+
+/* ---------- saved view ---------- */
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (VIEWS.some((v) => v[0] === p.get("view"))) state.view = p.get("view");
+  state.field = byId.has(p.get("field")) ? p.get("field") : null;
+  if (YEARS.includes(+p.get("year"))) state.year = +p.get("year");
+  if (LAYERS.some((l) => l[0] === p.get("layer"))) state.layer = p.get("layer");
+}
+function writeHash() {
+  const p = new URLSearchParams({ view: state.view, year: state.year, layer: state.layer });
+  if (state.field) p.set("field", state.field);
+  try { history.replaceState(null, "", "#" + p); } catch (e) { /* previews may block this */ }
+}
+const saved = { get(k) { try { return localStorage.getItem("rci:" + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem("rci:" + k, v); } catch (e) { /* private mode */ } } };
+
+/* ---------- field images ---------- */
+const cache = new Map();
+function pixels(uri) {
+  if (!cache.has(uri)) cache.set(uri, new Promise((done, fail) => {
+    const image = new Image();
+    image.onload = () => {
+      const c = document.createElement("canvas"); c.width = image.width; c.height = image.height;
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(image, 0, 0);
+      const raw = g.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(raw.length / 4);
+      for (let i = 0; i < out.length; i++) out[i] = raw[i * 4];
+      done({ w: c.width, h: c.height, v: out });
+    };
+    image.onerror = fail; image.src = uri;
+  }));
+  return cache.get(uri);
+}
+function spread(p) {
+  const list = Array.from(p.v).filter(Boolean).sort((a, b) => a - b);
+  const at = (q) => (list[Math.floor((list.length - 1) * q)] - 1) / 63;
+  let lo = at(.04), hi = at(.97);
+  if (hi - lo < .06) { const m = (hi + lo) / 2; lo = m - .03; hi = m + .03; }
+  return [Math.max(0, lo), Math.min(1, hi)];
+}
+function paint(p, scale, canvas = document.createElement("canvas")) {
+  canvas.width = p.w; canvas.height = p.h;
+  const g = canvas.getContext("2d"), out = g.createImageData(p.w, p.h);
+  const lut = d3.range(65).map((i) => d3.rgb(scale((i - 1) / 63)));
+  for (let i = 0; i < p.v.length; i++) {
+    if (!p.v[i]) continue;
+    const c = lut[p.v[i]]; out.data.set([c.r, c.g, c.b, 255], i * 4);
+  }
+  g.putImageData(out, 0, 0);
+  return canvas;
+}
+function scenesOf(id, y = state.year) { return ((IMG[id] || {}).scenes || []).filter((s) => +s.date.slice(0, 4) === y); }
+function peakScene(id, y = state.year) {
+  const list = scenesOf(id, y), r = yr(id, y);
+  return list.find((s) => s.date === String(r.peak_date).slice(0, 10)) || list.slice().sort((a, b) => b.mean - a.mean)[0];
+}
+const farmScales = new Map();
+function farmScale(y) {
+  if (!farmScales.has(y)) farmScales.set(y, Promise.all(FIELDS.map((f) => peakScene(f.field_id, y)).filter(Boolean).map((s) => pixels(s.img).then(spread)))
+    .then((all) => all.length ? [d3.median(all, (d) => d[0]), d3.median(all, (d) => d[1])] : [0, 1]));
+  return farmScales.get(y);
+}
+function sceneFor(id) { return (id === state.field && scenesOf(id).find((s) => s.date === state.date)) || peakScene(id); }
+async function thumb(canvas, id) {
+  const s = peakScene(id);
+  if (s) {
+    const p = await pixels(s.img); paint(p, ramp(VIGOR, ...await farmScale(state.year)), canvas);
+    return;
+  }
+  const f = shapes.get(id); if (!f) return;
+  canvas.width = 108; canvas.height = 96;
+  const g = canvas.getContext("2d");
+  const path = d3.geoPath(d3.geoMercator().fitExtent([[4, 4], [104, 92]], wind(f)), g);
+  g.beginPath(); path(wind(f)); g.fillStyle = "#aab5a5"; g.fill();
+}
+/* d3 reads ring direction; make sure an outline is not taken for the rest of the globe */
+function wind(f) {
+  if (d3.geoArea(f) < 2 * Math.PI) return f;
+  const flip = (c) => c.map((ring) => ring.slice().reverse()), g = f.geometry;
+  return { ...f, geometry: { type: g.type, coordinates: g.type === "Polygon" ? flip(g.coordinates) : g.coordinates.map(flip) } };
+}
+
+/* ---------- shared bits ---------- */
+const tip = $("tip");
+function showTip(event, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(6, Math.min(innerWidth - w - 8, event.clientX + 14)) + "px";
+  tip.style.top = Math.max(6, event.clientY - h - 12) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+function set(patch) {
+  const before = { ...state };
+  Object.assign(state, patch);
+  if (state.field !== before.field || state.year !== before.year) { stop(); state.date = state.field ? (peakScene(state.field) || {}).date || null : null; }
+  if (state.field && state.field !== before.field) state.a = state.field;
+  writeHash(); render(before);
+}
+
+/* ---------- top bar ---------- */
+function chrome() {
+  $("nav").innerHTML = VIEWS.map(([k, t]) => `<button data-v="${k}" ${state.view === k ? 'aria-current="page"' : ""}>${t}</button>`).join("");
+  $("years").innerHTML = YEARS.map((y) => `<button data-y="${y}" aria-pressed="${y === state.year}">${y}</button>`).join("");
+  VIEWS.forEach(([k]) => { $("view-" + k).hidden = k !== state.view; });
+}
+$("nav").onclick = (e) => { const b = e.target.closest("button"); if (b) set({ view: b.dataset.v }); };
+$("years").onclick = (e) => { const b = e.target.closest("button"); if (b) set({ year: +b.dataset.y }); };
+
+/* ---------- field list ---------- */
+function ranked(key = state.sort) {
+  const value = { weak: (f) => weakOf(f.field_id) ? weakOf(f.field_id).acres : -1, ndvi: (f) => num(yr(f.field_id).peak_ndvi) ? yr(f.field_id).peak_ndvi : -1, soil: (f) => num(f.soil_score) ? f.soil_score : -1 }[key];
+  return value ? FIELDS.slice().sort((a, b) => value(b) - value(a)) : FIELDS.slice();
+}
+function drawList() {
+  const q = $("search").value.trim().toLowerCase();
+  const rows = ranked().filter((f) => !q || (name(f.field_id) + " " + (yr(f.field_id).crop_name || "")).toLowerCase().includes(q));
+  const total = d3.sum(FIELDS, (f) => f.area_acres || 0);
+  const value = (f) => {
+    const id = f.field_id, w = weakOf(id);
+    if (state.sort === "soil") return num(f.soil_score) ? `${fmt(f.soil_score, 1)}<small>of 100</small>` : "<small>No soil data</small>";
+    if (state.sort === "weak") return w ? `${fmt(w.acres)}<small>weak acres</small>` : "<small>No imagery</small>";
+    return num(yr(id).peak_ndvi) ? `${fmt(yr(id).peak_ndvi, 2)}<small>peak NDVI</small>` : "<small>No imagery</small>";
+  };
+  $("list").innerHTML = (q ? "" : `<button class="item" data-f="" aria-pressed="${!state.field}"><svg class="farm-mark" viewBox="0 0 54 48" aria-hidden="true"><g fill="#c9d3bd"><rect x="4" y="5" width="21" height="17"/><rect x="28" y="5" width="22" height="24"/><rect x="4" y="25" width="21" height="18"/><rect x="28" y="32" width="22" height="11"/></g></svg><span><b>Whole farm</b><span class="sub">${plural(FIELDS.length, "field")}</span></span><span class="val">${fmt(total)}<small>acres</small></span></button>`) +
+    rows.map((f) => `<button class="item" data-f="${esc(f.field_id)}" aria-pressed="${state.field === f.field_id}"><canvas data-t="${esc(f.field_id)}"></canvas><span><b>${esc(name(f.field_id))}</b><span class="sub">${esc(yr(f.field_id).crop_name || "Crop not mapped")}, ${fmt(f.area_acres)} ac</span></span><span class="val">${value(f)}</span></button>`).join("") +
+    (rows.length ? "" : '<p class="empty">No field or crop matches that. Clear the search to see every field.</p>');
+  $("list").querySelectorAll("canvas").forEach((c) => thumb(c, c.dataset.t));
+}
+$("list").onclick = (e) => { const b = e.target.closest(".item"); if (b) set({ field: b.dataset.f || null }); };
+$("search").oninput = drawList;
+$("sort").onchange = (e) => { state.sort = e.target.value; drawList(); };
+addEventListener("keydown", (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return;
+  if (e.key === "/" && state.view === "fields") { e.preventDefault(); $("search").focus(); }
+  if (e.key === "Escape" && state.field && !$("report").open) set({ field: null });
+  if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && state.field && state.view === "fields" && !e.target.closest(".maplibregl-canvas-container")) step(e.key === "ArrowRight" ? 1 : -1);
+});
+
+/* ---------- map ---------- */
+let map = null, ready = false, pins = [], spotPins = [], drawn = 0;
+const corners = ([w, s, e, n]) => [[w, n], [e, n], [e, s], [w, s]];
+function layImage(key, url, bounds, before, paint, shown) {
+  const source = map.getSource(key);
+  if (source) { if (source.shown !== url) { source.shown = url; source.updateImage({ url, coordinates: corners(bounds) }); } }
+  else {
+    map.addSource(key, { type: "image", url, coordinates: corners(bounds) }); map.getSource(key).shown = url;
+    map.addLayer({ id: key, type: "raster", source: key, paint: { "raster-fade-duration": 0, ...paint } }, before);
+  }
+  map.setLayoutProperty(key, "visibility", shown ? "visible" : "none");
+}
+const weakShown = (id) => state.spots && (id === state.field || state.layer === "pattern");
+function boundsOf(ids) {
+  const b = new maplibregl.LngLatBounds();
+  ids.forEach((id) => { const f = shapes.get(id); if (f) (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).flat(2).forEach((c) => b.extend(c)); });
+  return b;
+}
+function startMap() {
+  const all = boundsOf(FIELDS.map((f) => f.field_id));
+  try {
+    map = new maplibregl.Map({
+      container: "map", bounds: all, fitBoundsOptions: { padding: 70 }, attributionControl: false, dragRotate: false, maxZoom: 17.5,
+      style: { version: 8, sources: { sat: { type: "raster", tileSize: 256, maxzoom: 18, tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], attribution: "Imagery Esri, Maxar, Earthstar Geographics" } },
+        layers: [{ id: "bg", type: "background", paint: { "background-color": "#26362b" } }, { id: "sat", type: "raster", source: "sat", paint: { "raster-saturation": -.35, "raster-brightness-max": .78 } }] }
+    });
+  } catch (e) {
+    $("map").innerHTML = '<p class="empty" style="color:#fff;padding-top:120px">The map needs WebGL, which this browser has turned off. Every number is still available in the panels.</p>';
+    return;
+  }
+  map.addControl(new maplibregl.AttributionControl({ compact: false }));
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+  map.on("load", () => {
+    map.addSource("fields", { type: "geojson", data: D.geojson, promoteId: "field_id" });
+    map.addLayer({ id: "hit", type: "fill", source: "fields", paint: { "fill-color": "#9aa79a", "fill-opacity": .25 } });
+    const zones = [];
+    FIELDS.forEach((f) => (IMG[f.field_id] || { drainage: [] }).drainage.forEach((z) => zones.push({ type: "Feature", properties: { field_id: f.field_id, cls: z.class, color: drainColor(z.class) }, geometry: z.geometry })));
+    map.addSource("drainage", { type: "geojson", data: { type: "FeatureCollection", features: zones } });
+    map.addLayer({ id: "drainage", type: "fill", source: "drainage", paint: { "fill-color": ["get", "color"], "fill-opacity": .86 }, layout: { visibility: "none" } });
+    map.addLayer({ id: "edge", type: "line", source: "fields", paint: { "line-color": ["case", ["boolean", ["feature-state", "on"], false], "#f0b429", "#ffffff"], "line-width": ["case", ["boolean", ["feature-state", "on"], false], 3.5, 1.4] } });
+    map.on("click", "hit", (e) => { const id = e.features[0].properties.field_id; if (id !== state.field) set({ field: id }); });
+    map.on("mousemove", hover); map.on("mouseout", () => { $("readout").hidden = true; });
+    map.on("error", (e) => { if (!/abort/i.test(String(e.error && (e.error.name + e.error.message)))) console.warn(e.error); });
+    FIELDS.forEach((f) => { if (weakOf(f.field_id)) hatch(f.field_id); });
+    ready = true; window.mapReady = true; drawMap(true);
+  });
+}
+async function hatch(id) {
+  const m = IMG[id], p = await pixels(m.weak.img), k = 6;
+  const c = document.createElement("canvas"); c.width = p.w * k; c.height = p.h * k;
+  const g = c.getContext("2d"), on = (x, y) => x >= 0 && y >= 0 && x < p.w && y < p.h && p.v[y * p.w + x];
+  g.fillStyle = "rgba(194,71,27,.30)"; g.strokeStyle = "#ff6a35"; g.lineWidth = 2.6;
+  g.beginPath();
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    if (!on(x, y)) continue;
+    g.fillRect(x * k, y * k, k, k);
+    if (!on(x - 1, y)) { g.moveTo(x * k, y * k); g.lineTo(x * k, y * k + k); }
+    if (!on(x + 1, y)) { g.moveTo(x * k + k, y * k); g.lineTo(x * k + k, y * k + k); }
+    if (!on(x, y - 1)) { g.moveTo(x * k, y * k); g.lineTo(x * k + k, y * k); }
+    if (!on(x, y + 1)) { g.moveTo(x * k, y * k + k); g.lineTo(x * k + k, y * k + k); }
+  }
+  g.stroke();
+  layImage("weak-" + id, c.toDataURL(), m.bounds, "edge", {}, weakShown(id));
+}
+let scaleNow = [0, 1];
+async function drawMap(move) {
+  if (!ready) return;
+  const turn = ++drawn, ids = FIELDS.map((f) => f.field_id);
+  ids.forEach((id) => map.setFeatureState({ source: "fields", id }, { on: id === state.field }));
+  map.setLayoutProperty("drainage", "visibility", state.layer === "drainage" ? "visible" : "none");
+  const spots = state.spots && !!state.field;
+  ids.forEach((id) => { if (map.getLayer("weak-" + id)) map.setLayoutProperty("weak-" + id, "visibility", weakShown(id) ? "visible" : "none"); });
+  if (move) {
+    const wide = $("map-wrap").clientWidth > 640;
+    map.fitBounds(boundsOf(state.field ? [state.field] : ids), { padding: state.field ? { top: 76, bottom: 88, left: wide ? 60 : 30, right: wide ? 60 : 30 } : { top: 124, bottom: 96, left: 70, right: 70 }, duration: matchMedia("(prefers-reduced-motion: reduce)").matches || move === true ? 0 : 900 });
+  }
+  const farm = await farmScale(state.year); if (turn !== drawn) return;
+  pins.forEach((p) => p.remove()); pins = []; spotPins.forEach((p) => p.remove()); spotPins = [];
+  FIELDS.forEach((f) => {
+    if (f.field_id === state.field || !f.centroid) return;
+    const el = document.createElement("button"), s = peakScene(f.field_id);
+    el.className = "pin"; el.innerHTML = `<i style="background:${s ? ramp(VIGOR, ...farm)(s.mean) : "#8b968c"}"></i>${esc(name(f.field_id))}`;
+    el.onclick = (e) => { e.stopPropagation(); set({ field: f.field_id }); };
+    pins.push(new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] }).setLngLat(f.centroid).addTo(map));
+  });
+  if (spots && weakOf(state.field)) weakOf(state.field).patches.forEach((s) => {
+    const el = document.createElement("div"); el.className = "spot"; el.textContent = s.id;
+    el.onmousemove = (e) => showTip(e, `<b>Spot ${s.id}</b><br>${fmt(s.acres, 1)} acres, ${fmt(s.below_pct)}% below the field average`); el.onmouseleave = hideTip;
+    spotPins.push(new maplibregl.Marker({ element: el }).setLngLat([s.lon, s.lat]).addTo(map));
+  });
+  /* one scale for the whole farm, or one fitted to the open field */
+  const target = state.field && sceneFor(state.field);
+  const fitted = target && state.stretch ? spread(await pixels(target.img)) : null;
+  scaleNow = state.layer === "pattern" ? [.8, 1.2] : fitted || (state.stretch ? farm : [0, 1]);
+  legend();
+  await Promise.all(ids.map(async (id) => {
+    const m = IMG[id]; if (!m || !m.bounds) return;
+    const s = state.layer === "pattern" ? m.pattern : (sceneFor(id) || {}).img;
+    const uri = s && state.layer !== "drainage" ? paint(await pixels(s), state.layer === "pattern" ? ramp(PATTERN) : ramp(VIGOR, ...scaleNow)).toDataURL() : null;
+    if (turn !== drawn) return;
+    if (uri) layImage("img-" + id, uri, m.bounds, "drainage", { "raster-opacity": .94 }, true);
+    else if (map.getLayer("img-" + id)) map.setLayoutProperty("img-" + id, "visibility", "none");
+  }));
+}
+async function hover(e) {
+  const box = $("readout");
+  const hit = map.queryRenderedFeatures(e.point, { layers: state.layer === "drainage" ? ["drainage", "hit"] : ["hit"] })[0];
+  map.getCanvas().style.cursor = hit ? "pointer" : "";
+  if (!hit) { box.hidden = true; return; }
+  const id = hit.properties.field_id, m = IMG[id];
+  if (state.layer === "drainage") { box.innerHTML = `${esc(hit.properties.cls || "No soil data")}<small>${esc(name(id))}</small>`; box.hidden = false; return; }
+  const s = m && m.bounds && (state.layer === "pattern" ? { img: m.pattern } : sceneFor(id));
+  if (!s || !s.img) { box.innerHTML = `No imagery<small>${esc(name(id))}</small>`; box.hidden = false; return; }
+  const p = await pixels(s.img), [w, so, ea, n] = m.bounds;
+  const v = p.v[Math.floor((n - e.lngLat.lat) / (n - so) * p.h) * p.w + Math.floor((e.lngLat.lng - w) / (ea - w) * p.w)];
+  if (!v) { box.innerHTML = `Not measured<small>${esc(name(id))}</small>`; box.hidden = false; return; }
+  const t = (v - 1) / 63, off = Math.round((t - .5) * 40);
+  box.innerHTML = state.layer === "pattern" ? `${off === 0 ? "At average" : Math.abs(off) + "% " + (off > 0 ? "above" : "below")}<small>${esc(name(id))}, against its own average</small>` : `${t.toFixed(2)}<small>${esc(name(id))}, ${short(day(s.date))}</small>`;
+  box.hidden = false;
+}
+function legend() {
+  $("layers").innerHTML = LAYERS.map(([k, t]) => `<button data-l="${k}" aria-pressed="${state.layer === k}">${t}</button>`).join("");
+  const el = $("legend"), f = state.field;
+  if (state.layer === "drainage") {
+    const sum = d3.rollups(FIELDS.filter((x) => !f || x.field_id === f).flatMap((x) => (IMG[x.field_id] || { drainage: [] }).drainage), (v) => d3.sum(v, (z) => z.acres), (z) => z.class);
+    const order = Object.keys(DRAIN); sum.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+    el.innerHTML = "<b>Drainage</b>" + (sum.filter((z) => z[1] >= 1).map(([c, a]) => `<div class="key"><i style="background:${drainColor(c)}"></i>${esc(c.replace(" drained", ""))}</div>`).join("") || "No soil survey data");
+  } else if (state.layer === "pattern") {
+    el.innerHTML = `<b>NDVI against field average</b><span class="scale">20% below<span class="bar" style="background:${css(PATTERN)}"></span>20% above</span>`;
+  } else {
+    el.innerHTML = `<b>${f && sceneFor(f) ? "NDVI on " + short(day(sceneFor(f).date)) : "Peak NDVI in " + state.year}</b><span class="scale">${scaleNow[0].toFixed(2)}<span class="bar" style="background:${css(VIGOR)}"></span>${scaleNow[1].toFixed(2)}</span><button id="stretch">${state.stretch ? "Use 0 to 1" : f ? "Fit to field" : "Fit to farm"}</button>`;
+  }
+}
+$("layers").onclick = (e) => { const b = e.target.closest("button"); if (b) { state.layer = b.dataset.l; writeHash(); drawMap(false); } };
+$("legend").onclick = (e) => { if (e.target.id === "stretch") { state.stretch = !state.stretch; drawMap(false); } };
+$("show-spots").onchange = (e) => { state.spots = e.target.checked; drawMap(false); };
+
+/* ---------- season timeline ---------- */
+let timer = null;
+function stop() { if (timer) { clearInterval(timer); timer = null; } }
+function step(by) {
+  const list = scenesOf(state.field); if (!list.length) return;
+  const i = list.findIndex((s) => s.date === state.date);
+  pickDate(list[(i + by + list.length) % list.length].date);
+}
+function pickDate(date) { state.date = date; drawMap(false); drawTimeline(); reading(); }
+function seasonDates(y) { return [new Date(Date.UTC(y, 3, 1)), new Date(Date.UTC(y, 10, 1))]; }
+function drawTimeline() {
+  const host = $("timeline"), W = host.clientWidth, H = host.clientHeight; if (!W || !H) return;
+  const id = state.field, y = state.year, own = id && (story[id] || { years: {} }).years[y];
+  const x = d3.scaleUtc(seasonDates(y), [34, W - 52]);
+  const top = 10, mid = H * .66, low = H - 21;
+  const yN = d3.scaleLinear([0, 1], [mid - 6, top]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Season timeline of NDVI and rain");
+  const inside = (d) => d >= x.domain()[0] && d <= x.domain()[1];
+  svg.append("g").selectAll("line").data([0, .5, 1]).join("line").attr("x1", 34).attr("x2", W - 52).attr("y1", yN).attr("y2", yN).attr("stroke", "#2b5244");
+  svg.append("g").selectAll("text").data([0, .5, 1]).join("text").attr("x", 27).attr("y", (d) => yN(d) + 4).attr("text-anchor", "end").attr("fill", "#a9beb0").attr("font-size", 12).text((d) => d);
+  svg.append("g").selectAll("text").data(x.ticks(d3.utcMonth).slice(0, -1)).join("text").attr("x", (d) => x(d) + 5).attr("y", H - 6).attr("fill", "#a9beb0").attr("font-size", 12.5).text(d3.utcFormat("%B"));
+  svg.append("g").selectAll("line").data(x.ticks(d3.utcMonth)).join("line").attr("x1", x).attr("x2", x).attr("y1", top).attr("y2", H - 4).attr("stroke", "#234338");
+  /* rain and heat */
+  const daily = own || averageDay(y);
+  if (daily && daily.weather_dates.length) {
+    const rows = daily.weather_dates.map((d, i) => ({ d: day(d), r: daily.rain[i], t: daily.tmax[i] })).filter((r) => inside(r.d));
+    const yR = d3.scaleLinear([0, Math.max(40, d3.max(rows, (r) => r.r) || 0)], [low, mid + 6]), bw = Math.max(1.5, (x(rows[1]?.d || 0) - x(rows[0]?.d || 0)) - 1);
+    svg.append("g").selectAll("rect").data(rows.filter((r) => r.t >= 32)).join("rect").attr("x", (r) => x(r.d)).attr("width", bw + 1).attr("y", mid + 3).attr("height", 3).attr("fill", "#f0764a");
+    svg.append("g").selectAll("rect").data(rows.filter((r) => r.r > 0)).join("rect").attr("x", (r) => x(r.d)).attr("width", bw).attr("y", (r) => yR(r.r)).attr("height", (r) => low - yR(r.r)).attr("fill", "#6fb1e4");
+    svg.append("text").attr("x", W - 46).attr("y", mid + 16).attr("fill", "#a9beb0").attr("font-size", 12).text(Math.round(yR.domain()[1]) + " mm");
+    svg.append("rect").attr("x", 34).attr("y", mid).attr("width", W - 86).attr("height", low - mid).attr("fill", "transparent").on("mousemove", (e) => {
+      const at = x.invert(d3.pointer(e)[0]), r = rows[d3.minIndex(rows, (q) => Math.abs(q.d - at))];
+      showTip(e, `<b>${short(r.d)}</b><br>${fmt(r.r, 1)} mm rain, high ${fmt(r.t)}°C`);
+    }).on("mouseleave", hideTip);
+  }
+  const line = d3.line((p) => x(p.d), (p) => yN(p.v)).curve(d3.curveMonotoneX);
+  const shift = (s, to) => day(to + s.date.slice(4));
+  const curve = (fid, year) => scenesOf(fid, year).map((s) => ({ d: shift(s, y), v: s.mean, s })).filter((p) => p.d && inside(p.d));
+  if (id) {
+    YEARS.filter((q) => q !== y).forEach((q) => {
+      const c = curve(id, q); if (c.length < 2) return;
+      svg.append("path").attr("d", line(c)).attr("fill", "none").attr("stroke", "#5f8372").attr("stroke-width", 1.4)
+        .on("mousemove", (e) => showTip(e, String(q))).on("mouseleave", hideTip);
+    });
+    const c = curve(id, y);
+    svg.append("path").attr("d", line(c)).attr("fill", "none").attr("stroke", "#8fd36a").attr("stroke-width", 3);
+    const now = c.find((p) => p.s.date === state.date);
+    if (now) svg.append("line").attr("x1", x(now.d)).attr("x2", x(now.d)).attr("y1", top - 6).attr("y2", low).attr("stroke", "#f0b429").attr("stroke-width", 2);
+    const dots = svg.append("g").selectAll("g").data(c).join("g").attr("transform", (p) => `translate(${x(p.d)},${yN(p.v)})`).attr("tabindex", 0).attr("role", "button").attr("aria-label", (p) => `Show ${short(p.d)}, NDVI ${p.v.toFixed(2)}`).style("cursor", "pointer")
+      .on("click", (e, p) => { stop(); pickDate(p.s.date); }).on("keydown", (e, p) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stop(); pickDate(p.s.date); } })
+      .on("mousemove", (e, p) => showTip(e, `<b>${short(p.d)}</b><br>NDVI ${p.v.toFixed(2)}, ${p.s.clear}% of field clear`)).on("mouseleave", hideTip);
+    dots.append("circle").attr("r", 15).attr("fill", "transparent");
+    dots.append("circle").attr("r", (p) => p.s.date === state.date ? 8 : 5.5).attr("fill", (p) => p.s.date === state.date ? "#f0b429" : "#12271f").attr("stroke", (p) => p.s.date === state.date ? "#fff" : "#8fd36a").attr("stroke-width", 2.5);
+    if (!c.length) svg.append("text").attr("x", W / 2).attr("y", (top + mid) / 2).attr("text-anchor", "middle").attr("fill", "#edf2e6").attr("font-size", 15).text(`No clear satellite images of ${name(id)} in ${y}`);
+  } else {
+    const paths = FIELDS.map((f) => ({ f, c: curve(f.field_id, y) })).filter((p) => p.c.length > 1);
+    svg.append("g").selectAll("path").data(paths).join("path").attr("d", (p) => line(p.c)).attr("fill", "none").attr("stroke", "#8fd36a").attr("stroke-width", 1.8).attr("opacity", .62);
+    svg.append("g").selectAll("path").data(paths).join("path").attr("d", (p) => line(p.c)).attr("fill", "none").attr("stroke", "transparent").attr("stroke-width", 12).style("cursor", "pointer")
+      .on("mousemove", function (e, p) { d3.select(this).attr("stroke", "rgba(240,180,41,.55)").attr("stroke-width", 5); showTip(e, `<b>${esc(name(p.f.field_id))}</b><br>Open this field`); })
+      .on("mouseleave", function () { d3.select(this).attr("stroke", "transparent").attr("stroke-width", 12); hideTip(); })
+      .on("click", (e, p) => { hideTip(); set({ field: p.f.field_id }); });
+    if (!paths.length) svg.append("text").attr("x", W / 2).attr("y", (top + mid) / 2).attr("text-anchor", "middle").attr("fill", "#edf2e6").attr("font-size", 15).text(`No clear satellite images in ${y}`);
+  }
+  host.replaceChildren(svg.node());
+  const list = id ? scenesOf(id) : [];
+  $("time-head").innerHTML = (id && list.length > 1 ? `<button class="play" id="play" aria-label="${timer ? "Pause" : "Play the season"}"><svg width="14" height="14" viewBox="0 0 14 14" fill="#221a02">${timer ? '<path d="M2 1h4v12H2zM8 1h4v12H8z"/>' : '<path d="M3 1l10 6-10 6z"/>'}</svg></button>` : "") +
+    `<h2>${id ? esc(name(id)) + " through " + y : "Every field through " + y}</h2><p>${id ? plural(list.length, "clear image") : "Select a line to open that field"}</p>` +
+    `<div class="keys"><span><i style="background:#8fd36a"></i>NDVI</span>${id ? '<span><i style="background:#5f8372"></i>Other years</span>' : ""}<span><i style="background:#6fb1e4;height:9px;width:9px"></i>Rain</span><span><i style="background:#f0764a"></i>32°C or hotter</span></div>`;
+}
+$("time-head").onclick = (e) => {
+  if (!e.target.closest("#play")) return;
+  if (timer) stop(); else { step(1); timer = setInterval(() => step(1), 1100); }
+  drawTimeline();
+};
+const averages = new Map();
+function averageDay(y) {
+  if (!averages.has(y)) {
+    const all = FIELDS.map((f) => (story[f.field_id] || { years: {} }).years[y]).filter((s) => s && s.weather_dates.length);
+    averages.set(y, all.length ? { weather_dates: all[0].weather_dates, rain: all[0].weather_dates.map((_, i) => d3.mean(all, (s) => s.rain[i])), tmax: all[0].weather_dates.map((_, i) => d3.mean(all, (s) => s.tmax[i])) } : null);
+  }
+  return averages.get(y);
+}
+
+/* ---------- details panel ---------- */
+function weakLine(w) { return `${fmt(w.acres)} acres (${fmt(w.share_pct)}%) came in at least 5% below the field average in ${Math.max(3, Math.ceil(w.years.length * .6 - 1e-9))} or more of ${w.years.length} seasons.`; }
+const stripLine = (w) => w.strips && w.strips.count ? `<p class="note">Left out: ${plural(w.strips.count, "long, narrow strip")} (${fmt(w.strips.acres, 1)} acres) shaped like a waterway, ditch or track.</p>` : "";
+function inspectFarm() {
+  const y = state.year, first = ranked("weak").filter((f) => weakOf(f.field_id) && weakOf(f.field_id).acres > 0).slice(0, 3);
+  const rain = meanOf("season_rain_mm", y), avg = d3.mean(YEARS, (q) => meanOf("season_rain_mm", q)), nd = meanOf("peak_ndvi", y), heat = meanOf("heat_days_32c", y);
+  const totalWeak = d3.sum(FIELDS, (f) => (weakOf(f.field_id) || {}).acres || 0);
+  const wetShare = FIELDS.map((f) => ({ w: weakOf(f.field_id), a: f.area_acres || 0 })).filter((q) => q.w && q.w.wet && q.w.acres);
+  const wetWeak = d3.sum(wetShare, (q) => q.w.wet.weak_pct * q.w.acres) / d3.sum(wetShare, (q) => q.w.acres), wetField = d3.sum(wetShare, (q) => q.w.wet.field_pct * q.a) / d3.sum(wetShare, (q) => q.a);
+  const facts = ((D.insights || {}).farm || {}).facts || [];
+  $("inspect").innerHTML = `<div class="block"><h2>Where to start</h2><p class="lede">${first.length ? `${fmt(totalWeak)} acres across the farm are weak year after year. These fields hold the most.` : "Weak spots appear here once fields have three seasons of imagery."}</p>
+    <ol class="first">${first.map((f) => { const w = weakOf(f.field_id), p = w.patches[0]; return `<li><button data-f="${esc(f.field_id)}"><canvas data-t="${esc(f.field_id)}"></canvas><span style="color:inherit"><b>${esc(name(f.field_id))}</b><span>${fmt(w.acres)} weak acres, ${p ? "largest spot " + fmt(p.acres, 1) : "scattered"}</span></span></button></li>`; }).join("")}</ol></div>
+    <div class="block"><h3>The ${y} season</h3><table class="rows"><thead><tr><th></th><th>${y}</th><th>${YEARS.length}-year average</th></tr></thead>
+    ${[["Peak NDVI", nd, "peak_ndvi", 3], ["Rain, May to Sep (mm)", rain, "season_rain_mm", 0], ["Days at 32°C or hotter", heat, "heat_days_32c", 0], ["Growing degree days", meanOf("gdd_c", y), "gdd_c", 0]].map(([t, v, k, d]) => `<tr><th>${t}</th><td>${fmt(v, d)}</td><td>${fmt(d3.mean(YEARS, (q) => meanOf(k, q)), d)}</td></tr>`).join("")}</table>
+    ${num(rain) && num(avg) ? `<p class="note">Rain was ${fmt(Math.abs(rain / avg - 1) * 100)}% ${rain >= avg ? "above" : "below"} the ${YEARS.length}-year average.</p>` : ""}</div>
+    ${wetShare.length ? `<div class="block"><h3>Drainage and weak ground</h3><p>${fmt(wetWeak)}% of weak ground sits on poorly drained soil. Those soils cover ${fmt(wetField)}% of the same fields.</p><p class="note">${Math.abs(wetWeak - wetField) < 10 ? "The two are close, so drainage alone does not explain where the weak spots are." : "This shows where they overlap, not that drainage is the cause."}</p></div>` : ""}
+    ${facts.length ? `<div class="block"><h3>What stands out</h3><ul class="facts">${facts.map((f) => `<li>${esc(f.text)}</li>`).join("")}</ul></div>` : ""}`;
+}
+function reading() {
+  const el = $("reading"); if (!el || !state.field) return;
+  const s = sceneFor(state.field), r = yr(state.field), farm = meanOf("peak_ndvi", state.year);
+  if (!s) { el.innerHTML = `<p class="note">No clear satellite image in ${state.year}. Choose another season.</p>`; return; }
+  const gap = num(r.peak_ndvi) && num(farm) ? r.peak_ndvi - farm : null;
+  el.innerHTML = `<div class="reading"><strong>${s.mean.toFixed(2)}</strong><span>field average NDVI<br>on ${d3.utcFormat("%B %-d, %Y")(day(s.date))}</span></div>` +
+    (gap === null ? "" : `<p class="note">Peaked at ${fmt(r.peak_ndvi, 3)} this season, ${Math.abs(gap) < .005 ? "level with" : fmt(Math.abs(gap), 3) + (gap > 0 ? " above" : " below")} the farm average.</p>`);
+}
+function tasksFor(id) {
+  const w = weakOf(id), list = [];
+  if (w && w.patches.length) list.push(`Walk spot 1 (${fmt(w.patches[0].acres, 1)} acres) and note stand, water and compaction.`);
+  (((D.insights || {}).fields || {})[id] || { actions: [] }).actions.forEach((a) => list.push(a));
+  return list;
+}
+function inspectField() {
+  const id = state.field, f = byId.get(id), r = yr(id), w = weakOf(id), zones = (IMG[id] || { drainage: [] }).drainage, parts = f.soil_parts || {};
+  const weakest = PARTS.filter((p) => num(parts[p[0]])).sort((a, b) => parts[a[0]] / a[2] - parts[b[0]] / b[2])[0];
+  const avg = (k) => d3.mean(YEARS, (y) => { const v = yr(id, y)[k]; return num(v) ? +v : undefined; });
+  $("inspect").innerHTML = `<div class="block"><h2>${esc(name(id))}</h2><p class="lede">${esc(r.crop_name || "Crop not mapped")} in ${state.year}, ${fmt(f.area_acres)} acres</p><div id="reading"></div></div>
+    <div class="block"><h3>Weak ground</h3>${w ? `<p>${weakLine(w)}</p><ol class="spots">${w.patches.map((s) => `<li><button data-spot="${s.id}"><span class="spot">${s.id}</span><span>${fmt(s.below_pct)}% below average<small>${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</small></span><em>${fmt(s.acres, 1)} ac</em></button></li>`).join("")}</ol>${stripLine(w)}${w.wet && w.acres ? `<p class="note">${fmt(w.wet.weak_pct)}% of it is on poorly drained soil, which covers ${fmt(w.wet.field_pct)}% of the field.</p>` : ""}` : "<p>Needs three seasons of clear imagery.</p>"}</div>
+    <div class="block"><h3>Next steps</h3><ul class="todo">${tasksFor(id).map((t) => { const k = id + ":" + t; return `<li><label><input type="checkbox" data-k="${esc(k)}" ${saved.get(k) ? "checked" : ""}><span>${esc(t)}</span></label></li>`; }).join("") || "<li>No checks suggested.</li>"}</ul></div>
+    <div class="block"><h3>Soil</h3>${zones.length ? `<div class="stack">${zones.map((z) => `<i style="flex:${z.acres};background:${drainColor(z.class)}"></i>`).join("")}</div><table class="rows">${zones.map((z) => `<tr><th><span class="sw" style="background:${drainColor(z.class)}"></span>${esc(z.class)}</th><td>${fmt(z.acres)} ac</td></tr>`).join("")}</table>` : ""}
+      ${num(f.soil_score) ? `<p class="note">Soil score ${fmt(f.soil_score, 1)} of 100${weakest ? `. Lowest on ${weakest[1].toLowerCase()}, ${fmt(parts[weakest[0]], 1)} of ${weakest[2]} points` : ""}.</p>` : "<p>No soil survey data for this field.</p>"}</div>
+    <div class="block"><h3>Season weather</h3><table class="rows"><thead><tr><th></th><th>${state.year}</th><th>${YEARS.length}-year average</th></tr></thead>${[["Rain, May to Sep (mm)", "season_rain_mm"], ["Days at 32°C or hotter", "heat_days_32c"], ["Longest dry spell (days)", "longest_dry_spell_days"], ["Growing degree days", "gdd_c"]].map(([t, k]) => `<tr><th>${t}</th><td>${fmt(r[k])}</td><td>${fmt(avg(k))}</td></tr>`).join("")}</table></div>`;
+  reading();
+}
+$("inspect").onclick = (e) => {
+  const open = e.target.closest("[data-f]"), spot = e.target.closest("[data-spot]");
+  if (open) set({ field: open.dataset.f });
+  if (spot && ready) {
+    const s = weakOf(state.field).patches.find((p) => p.id === +spot.dataset.spot);
+    if (!state.spots) { state.spots = true; $("show-spots").checked = true; drawMap(false); }
+    map.flyTo({ center: [s.lon, s.lat], zoom: 15.8, duration: 800 });
+  }
+};
+$("inspect").onchange = (e) => { if (e.target.dataset.k) saved.set(e.target.dataset.k, e.target.checked ? "1" : ""); };
+function inspect() { state.field ? inspectField() : inspectFarm(); $("inspect").querySelectorAll("canvas").forEach((c) => thumb(c, c.dataset.t)); }
+
+/* ---------- compare ---------- */
+function wetPct(id) { const z = (IMG[id] || { drainage: [] }).drainage; return z.length ? d3.sum(z.filter((q) => /^(Very p|P)oorly/.test(q.class)), (q) => q.acres) / d3.sum(z, (q) => q.acres) * 100 : null; }
+async function compare() {
+  const order = ranked("weak").map((f) => f.field_id);
+  if (!state.a) state.a = state.field || order[0];
+  if (!state.b || state.b === state.a) state.b = order.find((id) => id !== state.a) || state.a;
+  const { a, b, year: y } = state, el = $("view-compare");
+  const options = (now) => FIELDS.map((f) => `<option value="${esc(f.field_id)}" ${f.field_id === now ? "selected" : ""}>${esc(name(f.field_id))}</option>`).join("");
+  const A = byId.get(a), B = byId.get(b), wa = weakOf(a) || {}, wb = weakOf(b) || {};
+  const rows = [["Acres", A.area_acres, B.area_acres, 0, 0], ["Peak NDVI", yr(a).peak_ndvi, yr(b).peak_ndvi, 3, 1], [YEARS.length + "-year peak NDVI", A.mean_peak_ndvi, B.mean_peak_ndvi, 3, 1], ["Weak ground (% of field)", wa.share_pct, wb.share_pct, 1, -1], ["Largest weak spot (acres)", ((wa.patches || [])[0] || {}).acres, ((wb.patches || [])[0] || {}).acres, 1, -1], ["Soil score", A.soil_score, B.soil_score, 1, 1], ["Drainage points of 20", (A.soil_parts || {}).drainage, (B.soil_parts || {}).drainage, 1, 1], ["Poorly drained soil (%)", wetPct(a), wetPct(b), 0, 0], ["Rain, May to Sep (mm)", yr(a).season_rain_mm, yr(b).season_rain_mm, 0, 0]];
+  el.innerHTML = `<div class="page-head"><div><h1>Compare two fields</h1><p>Both fields are drawn at the same scale and share one color range, so what looks greener is greener.</p></div><div class="right"><select class="pick" id="pick-a" aria-label="First field">${options(a)}</select><select class="pick" id="pick-b" aria-label="Second field">${options(b)}</select></div></div>
+    <div class="compare"><figure><figcaption>${esc(name(a))}<small id="cap-a"></small></figcaption><div class="plate" id="plate-a"></div></figure>
+    <div class="mid"><table class="rows">${rows.map(([t, p, q, d, better]) => { const lead = better && num(p) && num(q) && +(+p).toFixed(d) !== +(+q).toFixed(d) ? ((p - q) * better > 0 ? 1 : 2) : 0; return `<tr><td class="${lead === 1 ? "lead" : ""}">${fmt(p, d)}</td><th>${t}</th><td class="${lead === 2 ? "lead" : ""}">${fmt(q, d)}</td></tr>`; }).join("")}</table><p class="note">A green dot marks the stronger value.</p></div>
+    <figure><figcaption>${esc(name(b))}<small id="cap-b"></small></figcaption><div class="plate" id="plate-b"></div></figure></div><div class="gap"></div>
+    <div class="sheet"><h2>NDVI through ${y}</h2><p>Each point is one clear satellite image.</p><div class="chart" id="cmp-chart"></div></div>`;
+  $("pick-a").onchange = (e) => { state.a = e.target.value; if (state.b === state.a) state.b = null; compare(); };
+  $("pick-b").onchange = (e) => { state.b = e.target.value; if (state.b === state.a) state.a = order.find((id) => id !== state.b); compare(); };
+  const pair = [a, b].map((id) => ({ id, s: peakScene(id), m: IMG[id] || {} }));
+  const loaded = await Promise.all(pair.map((p) => p.s ? pixels(p.s.img) : null));
+  const limits = loaded.filter(Boolean).map(spread), lo = d3.min(limits, (l) => l[0]), hi = d3.max(limits, (l) => l[1]);
+  const span = pair.map((p) => p.m.bounds ? [(p.m.bounds[2] - p.m.bounds[0]) * Math.cos(p.m.bounds[1] * Math.PI / 180), p.m.bounds[3] - p.m.bounds[1]] : [0, 0]);
+  const room = ($("plate-a") || {}).clientWidth || 400, k = Math.min(room / Math.max(span[0][0], span[1][0], 1e-9), 350 / Math.max(span[0][1], span[1][1], 1e-9));
+  pair.forEach((p, i) => {
+    const plate = $(i ? "plate-b" : "plate-a"), cap = $(i ? "cap-b" : "cap-a"); if (!plate) return;
+    if (!loaded[i]) { cap.textContent = `No clear image in ${y}`; return; }
+    const c = paint(loaded[i], ramp(VIGOR, lo, hi)); c.style.width = span[i][0] * k + "px"; c.style.height = span[i][1] * k + "px";
+    plate.replaceChildren(c); cap.textContent = `${yr(p.id).crop_name || "Crop not mapped"}, best image ${short(day(p.s.date))}`;
+  });
+  const host = $("cmp-chart"), W = host.clientWidth || 900, H = 230, x = d3.scaleUtc(seasonDates(y), [36, W - 90]), yN = d3.scaleLinear([0, 1], [H - 26, 10]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("height", H);
+  axes(svg, x, yN, W, H, [0, .25, .5, .75, 1], ".2f", d3.utcFormat("%B"), x.ticks(d3.utcMonth), 90);
+  const ends = [];
+  pair.forEach((p, i) => {
+    const c = scenesOf(p.id).map((s) => ({ d: day(s.date), v: s.mean })).filter((q) => q.d >= x.domain()[0] && q.d <= x.domain()[1]), color = i ? "#2c73b3" : "#1f7a43"; if (!c.length) return;
+    svg.append("path").attr("d", d3.line((q) => x(q.d), (q) => yN(q.v)).curve(d3.curveMonotoneX)(c)).attr("fill", "none").attr("stroke", color).attr("stroke-width", 3);
+    svg.append("g").selectAll("circle").data(c).join("circle").attr("cx", (q) => x(q.d)).attr("cy", (q) => yN(q.v)).attr("r", 5.5).attr("fill", color).attr("stroke", "#fafbf6").attr("stroke-width", 2).on("mousemove", (e, q) => showTip(e, `<b>${esc(name(p.id))}</b><br>${short(q.d)}, NDVI ${q.v.toFixed(2)}`)).on("mouseleave", hideTip);
+    ends.push({ x: x(c[c.length - 1].d) + 11, y: yN(c[c.length - 1].v), t: name(p.id), color });
+  });
+  if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 17) { const up = ends[0].y <= ends[1].y ? 0 : 1, m = (ends[0].y + ends[1].y) / 2; ends[up].y = m - 9; ends[1 - up].y = m + 9; }
+  svg.append("g").selectAll("text").data(ends).join("text").attr("x", (d) => d.x).attr("y", (d) => d.y + 5).attr("font-size", 15).attr("font-weight", 600).attr("fill", (d) => d.color).text((d) => d.t);
+  host.replaceChildren(svg.node());
+}
+function axes(svg, x, y, W, H, ticks, f, xf, xt, right = 12) {
+  svg.append("g").selectAll("line").data(ticks).join("line").attr("x1", 36).attr("x2", W - right).attr("y1", y).attr("y2", y).attr("stroke", "#dde3d3");
+  svg.append("g").selectAll("text").data(ticks).join("text").attr("x", 30).attr("y", (d) => y(d) + 4).attr("text-anchor", "end").attr("font-size", 12.5).attr("fill", "#55645a").text(d3.format(f));
+  if (xt) svg.append("g").selectAll("text").data(xt).join("text").attr("x", (d) => x(d)).attr("y", H - 5).attr("font-size", 13).attr("fill", "#55645a").text(xf);
+}
+
+/* ---------- seasons ---------- */
+function seasons() {
+  const all = D.field_years.map((r) => r.peak_ndvi).filter(num), lo = d3.min(all), hi = d3.max(all), tint = d3.scaleLinear([lo, (lo + hi) / 2, hi], ["#f3e9a0", "#9fcb74", "#3f9157"]).interpolate(d3.interpolateLab);
+  const means = YEARS.map((y) => ({ y, n: meanOf("peak_ndvi", y), r: meanOf("season_rain_mm", y) })).filter((m) => num(m.n));
+  let intro = "Compare how each field and each season performed.";
+  if (means.length > 2) {
+    const best = d3.greatest(means, (m) => m.n), least = d3.least(means, (m) => m.n), wet = d3.greatest(means, (m) => m.r), dry = d3.least(means, (m) => m.r);
+    intro = `${best.y} was the greenest season on average (${fmt(best.n, 3)}). ${least.y} was the least green (${fmt(least.n, 3)})${least === wet ? " and also the wettest" : least === dry ? " and also the driest" : ""}. ${means.length} seasons are too few to show whether rain was the reason.`;
+  }
+  $("view-seasons").innerHTML = `<div class="page-head"><div><h1>Season by season</h1><p>${intro}</p></div></div>
+    <div class="two"><div class="sheet"><h2>Peak NDVI by field</h2><p>Select a cell to open that field and season.</p><table class="matrix"><thead><tr><th>Field</th>${YEARS.map((y) => `<th>${y}</th>`).join("")}</tr></thead><tbody>${ranked("ndvi").map((f) => `<tr><th scope="row"><button data-f="${esc(f.field_id)}">${esc(name(f.field_id))}</button></th>${YEARS.map((y) => { const r = yr(f.field_id, y), v = r.peak_ndvi; return `<td>${num(v) ? `<button data-f="${esc(f.field_id)}" data-y="${y}" style="background:${tint(v)}">${fmt(v, 2)}<small>${esc(r.crop_name || "")}</small></button>` : '<button disabled style="color:#55645a">No data</button>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="sheet"><h2>What each season was like</h2><p>Farm averages. The highlighted season is the one selected above.</p><div class="chart" id="season-bars"></div></div></div>`;
+  $("view-seasons").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) set({ view: "fields", field: b.dataset.f, year: b.dataset.y ? +b.dataset.y : state.year }); };
+  const host = $("season-bars"), W = host.clientWidth || 600, each = 118, sets = [["peak_ndvi", "Peak NDVI", 3, "#1f7a43", true], ["season_rain_mm", "Rain, May to September (mm)", 0, "#2c73b3"], ["heat_days_32c", "Days at 32°C or hotter", 0, "#c2471b"], ["gdd_c", "Growing degree days (°C-days)", 0, "#a8790a"]];
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${each * 4 + 24}`), x = d3.scaleBand(YEARS, [0, W]).padding(.3);
+  sets.forEach(([key, title, d, color, dots], i) => {
+    const g = svg.append("g").attr("transform", `translate(0,${i * each})`), v = YEARS.map((y) => ({ y, v: meanOf(key, y) })).filter((r) => num(r.v));
+    g.append("text").attr("y", 14).attr("font-size", 14.5).attr("font-weight", 600).attr("fill", "#15211b").text(title);
+    if (!v.length) { g.append("text").attr("y", 50).attr("fill", "#55645a").text("No data"); return; }
+    const y = dots ? d3.scaleLinear([d3.min(v, (r) => r.v) - .01, d3.max(v, (r) => r.v)], [each - 26, 46]) : d3.scaleLinear([0, d3.max(v, (r) => r.v)], [each - 14, 42]);
+    if (dots) g.append("path").attr("d", d3.line((r) => x(r.y) + x.bandwidth() / 2, (r) => y(r.v))(v)).attr("fill", "none").attr("stroke", color).attr("stroke-width", 2).attr("opacity", .45);
+    if (dots) g.append("g").selectAll("circle").data(v).join("circle").attr("cx", (r) => x(r.y) + x.bandwidth() / 2).attr("cy", (r) => y(r.v)).attr("r", 7).attr("fill", color).attr("opacity", (r) => r.y === state.year ? 1 : .45);
+    else g.append("g").selectAll("rect").data(v).join("rect").attr("x", (r) => x(r.y)).attr("width", x.bandwidth()).attr("y", (r) => y(r.v)).attr("height", (r) => each - 14 - y(r.v)).attr("fill", color).attr("opacity", (r) => r.y === state.year ? 1 : .42);
+    g.append("g").selectAll("text").data(v).join("text").attr("x", (r) => x(r.y) + x.bandwidth() / 2).attr("y", (r) => y(r.v) - (dots ? 12 : 5)).attr("text-anchor", "middle").attr("font-size", 14).attr("font-weight", (r) => r.y === state.year ? 700 : 500).attr("fill", "#15211b").text((r) => fmt(r.v, d));
+  });
+  svg.append("g").selectAll("text").data(YEARS).join("text").attr("x", (y) => x(y) + x.bandwidth() / 2).attr("y", each * 4 + 14).attr("text-anchor", "middle").attr("font-size", 14).attr("font-weight", (y) => y === state.year ? 700 : 500).attr("fill", "#15211b").text((y) => y);
+  host.replaceChildren(svg.node());
+}
+
+/* ---------- soil ---------- */
+function soil() {
+  const list = FIELDS.filter((f) => num(f.soil_score)).sort((a, b) => b.soil_score - a.soil_score), el = $("view-soil");
+  if (!list.length) { el.innerHTML = '<div class="page-head"><div><h1>Soil</h1><p>No soil survey data yet. Run the soil download for this grower, then rebuild the dashboard.</p></div></div>'; return; }
+  const zones = d3.rollups(FIELDS.flatMap((f) => (IMG[f.field_id] || { drainage: [] }).drainage), (v) => d3.sum(v, (z) => z.acres), (z) => z.class).sort((a, b) => Object.keys(DRAIN).indexOf(a[0]) - Object.keys(DRAIN).indexOf(b[0])), total = d3.sum(zones, (z) => z[1]);
+  const wet = d3.sum(zones.filter((z) => /^(Very p|P)oorly/.test(z[0])), (z) => z[1]);
+  el.innerHTML = `<div class="page-head"><div><h1>Soil</h1><p>${total ? `${fmt(wet / total * 100)}% of the mapped ground is poorly or very poorly drained. ` : ""}Scores run from ${fmt(d3.min(list, (f) => f.soil_score), 1)} to ${fmt(d3.max(list, (f) => f.soil_score), 1)} of 100.</p></div></div>
+    <div class="two"><div><div class="sheet"><h2>Soil score by field</h2><p>${PARTS.map((p) => `<span style="white-space:nowrap;margin-right:14px"><span class="sw" style="display:inline-block;width:11px;height:11px;margin-right:6px;background:${p[3]}"></span>${p[1]}, ${p[2]}</span>`).join("")}</p><div class="chart" id="soil-bars"></div></div><div class="gap"></div><div class="sheet"><h2>How the score works</h2><p style="max-width:90ch">It rates the top 30 cm from public soil survey values: organic matter (full points at 4%), pH (6.0 to 7.0), water the soil can hold (0.20 or more), and drainage (well drained). It is a project index for comparing fields, not a lab soil test.</p></div></div>
+    <div><div class="sheet"><h2>Drainage across the farm</h2><p>Soil survey classes, in acres.</p>${zones.length ? `<div class="stack" style="height:30px">${zones.map((z) => `<i style="flex:${z[1]};background:${drainColor(z[0])}"></i>`).join("")}</div><table class="rows">${zones.map((z) => `<tr><th><span class="sw" style="background:${drainColor(z[0])}"></span>${esc(z[0])}</th><td>${fmt(z[1])} ac</td><td>${z[1] / total < .005 ? "under 1" : fmt(z[1] / total * 100)}%</td></tr>`).join("")}</table>` : "<p>No drainage classes mapped.</p>"}</div><div class="gap"></div>
+    <div class="sheet"><h2>Does better soil mean greener crops?</h2><p>${D.scatter_stats && num(D.scatter_stats.pearson_r) ? `Not clearly here. The correlation is ${fmt(D.scatter_stats.pearson_r, 2)} across ${D.scatter_stats.n} fields, too few to prove a link.`.replace("Not clearly here", Math.abs(D.scatter_stats.pearson_r) < .5 ? "Not clearly here" : "They move together here") : "Not enough fields to compare."}</p><div class="chart" id="soil-dots"></div></div></div></div>`;
+  const host = $("soil-bars"), W = host.clientWidth || 600, h = 38, svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${list.length * h}`), x = d3.scaleLinear([0, 100], [62, W - 52]);
+  list.forEach((f, i) => {
+    let at = 0; const g = svg.append("g").attr("transform", `translate(0,${i * h})`).style("cursor", "pointer").on("click", () => set({ view: "fields", field: f.field_id, layer: "drainage" }));
+    g.append("rect").attr("width", W).attr("height", h - 2).attr("fill", f.field_id === state.field ? "#e6ecdb" : "transparent");
+    g.append("text").attr("x", 0).attr("y", 23).attr("font-size", 15).attr("font-weight", 600).attr("fill", "#15211b").text(name(f.field_id));
+    PARTS.forEach((p) => {
+      const v = +(f.soil_parts || {})[p[0]] || 0, w = Math.max(0, x(at + v) - x(at) - 2);
+      g.append("rect").attr("x", x(at)).attr("y", 6).attr("width", w).attr("height", 24).attr("fill", p[3]).on("mousemove", (e) => showTip(e, `<b>${esc(name(f.field_id))}</b><br>${p[1]}: ${fmt(v, 1)} of ${p[2]}`)).on("mouseleave", hideTip);
+      if (w > 34) g.append("text").attr("x", x(at) + w / 2).attr("y", 23).attr("text-anchor", "middle").attr("font-size", 13).attr("fill", "#fff").attr("pointer-events", "none").text(fmt(v, 1));
+      at += v;
+    });
+    g.append("text").attr("x", x(at) + 6).attr("y", 23).attr("font-size", 15).attr("font-weight", 700).attr("fill", "#15211b").text(fmt(f.soil_score, 1));
+  });
+  host.replaceChildren(svg.node());
+  const pts = D.scatter_points || [], hd = $("soil-dots");
+  if (pts.length > 2) {
+    const w = hd.clientWidth || 500, H = 236, pad = (a, k) => { const [l, m] = d3.extent(a), s = (m - l || 1) * k; return [l - s, m + s]; };
+    const px = d3.scaleLinear(pad(pts.map((p) => p.soil_score), .12), [44, w - 20]), py = d3.scaleLinear(pad(pts.map((p) => p.mean_peak_ndvi), .2), [H - 40, 8]), s = d3.create("svg").attr("viewBox", `0 0 ${w} ${H}`);
+    axes(s, px, py, w, H - 18, py.ticks(4), ".2f", px.domain()[1] - px.domain()[0] < 6 ? d3.format(".1f") : d3.format("d"), px.ticks(5));
+    s.append("text").attr("x", w - 20).attr("y", H - 2).attr("text-anchor", "end").attr("font-size", 13).attr("fill", "#55645a").text("Soil score, against average peak NDVI");
+    const g = s.append("g").selectAll("g").data(pts).join("g").attr("transform", (p) => `translate(${px(p.soil_score)},${py(p.mean_peak_ndvi)})`).style("cursor", "pointer").on("click", (e, p) => set({ view: "fields", field: p.field_id })).on("mousemove", (e, p) => showTip(e, `<b>${esc(name(p.field_id))}</b><br>Soil ${fmt(p.soil_score, 1)}, NDVI ${fmt(p.mean_peak_ndvi, 3)}`)).on("mouseleave", hideTip);
+    g.append("circle").attr("r", 7).attr("fill", (p) => p.field_id === state.field ? "#f0b429" : "#1f7a43").attr("stroke", "#fafbf6").attr("stroke-width", 2);
+    const placed = [];
+    g.append("text").attr("font-size", 13).attr("fill", "#15211b").each(function (p) {
+      const cx = px(p.soil_score), cy = py(p.mean_peak_ndvi), tw = name(p.field_id).length * 7;
+      const spots = [[11, 5, "start"], [-11, 5, "end"], [0, -12, "middle"], [0, 21, "middle"]];
+      const free = spots.find(([dx, dy, an]) => { const l = cx + dx - (an === "end" ? tw : an === "middle" ? tw / 2 : 0), b = [l, cy + dy - 12, l + tw, cy + dy + 2]; const hit = placed.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]) || pts.some((q) => q !== p && px(q.soil_score) > b[0] - 7 && px(q.soil_score) < b[2] + 12 && py(q.mean_peak_ndvi) > b[1] - 6 && py(q.mean_peak_ndvi) < b[3] + 6) || b[2] > w; if (!hit) placed.push(b); return !hit; });
+      if (free) d3.select(this).attr("x", free[0]).attr("y", free[1]).attr("text-anchor", free[2]).text(name(p.field_id));
+    });
+    hd.replaceChildren(s.node());
+  }
+}
+
+/* ---------- data ---------- */
+function dataView() {
+  $("view-data").innerHTML = `<div class="page-head"><div><h1>Data and methods</h1><p>What is behind each field, and what to keep in mind when reading it.</p></div></div>
+    <div class="two"><div class="sheet"><h2>Coverage</h2><table class="full"><thead><tr><th>Field</th><th class="num">Acres</th><th class="num">Clear images</th><th class="num">Weather days</th><th class="num">Soil score</th></tr></thead><tbody>${(D.coverage || []).map((r) => `<tr><td><b>${esc(name(r.field_id))}</b></td><td class="num">${fmt(r.area_acres)}</td><td class="num">${fmt(r.kept_ndvi_scenes)}</td><td class="num">${fmt(r.weather_days)}</td><td class="num">${fmt(r.soil_score, 1)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="sheet"><h2>Methods and limits</h2><p></p><ul class="limits">${(D.limits || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div></div>`;
+}
+
+/* ---------- report and exports ---------- */
+async function report() {
+  const id = state.field || ranked("weak")[0].field_id, f = byId.get(id), w = weakOf(id), s = peakScene(id), box = $("report"), zones = (IMG[id] || { drainage: [] }).drainage;
+  box.innerHTML = `<div class="report-bar"><button class="btn quiet" id="close-report">Close</button><button class="btn" id="print-report">Print or save as PDF</button></div>
+    <article class="report"><h1>${esc(name(id))}</h1><p class="lede">${esc(D.meta.grower_name)}, ${esc([f.county, f.state].filter(Boolean).join(", "))}. ${fmt(f.area_acres)} acres, ${esc(yr(id).crop_name || "crop not mapped")} in ${state.year}.</p>
+    <div class="grid"><figure>${s ? `<canvas id="report-map"></canvas><figcaption class="note">NDVI on ${d3.utcFormat("%B %-d, %Y")(day(s.date))}, field average ${s.mean.toFixed(2)}. Numbers mark weak spots.</figcaption>` : `<p>No clear satellite image in ${state.year}.</p>`}</figure>
+    <div><h2>By season</h2><table class="full"><thead><tr><th>Year</th><th>Crop</th><th class="num">NDVI</th><th class="num">Rain, mm</th></tr></thead>${YEARS.map((y) => `<tr><td>${y}</td><td>${esc(yr(id, y).crop_name || "")}</td><td class="num">${fmt(yr(id, y).peak_ndvi, 3)}</td><td class="num">${fmt(yr(id, y).season_rain_mm)}</td></tr>`).join("")}</table><p class="note">Soil score ${fmt(f.soil_score, 1)}${num(f.soil_score) ? " of 100" : ""}. ${zones.map((z) => `${esc(z.class)} ${fmt(z.acres)} ac`).join(", ")}</p></div></div>
+    <h2>Spots to scout</h2>${w && w.patches.length ? `<p>${weakLine(w)}</p><table class="full"><thead><tr><th>Spot</th><th class="num">Acres</th><th class="num">Below average</th><th>Latitude, longitude</th><th>Notes</th></tr></thead>${w.patches.map((p) => `<tr><td>${p.id}</td><td class="num">${fmt(p.acres, 1)}</td><td class="num">${fmt(p.below_pct)}%</td><td>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</td><td style="width:32%"></td></tr>`).join("")}</table>` : "<p>No repeat weak spots found.</p>"}
+    <div style="height:16px"></div><h2>Next steps</h2><ul class="limits">${tasksFor(id).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+    <footer>Sentinel-2 NDVI, NASA POWER weather, USDA soil survey and cropland data. Weak ground shows where to look, not why it is weak.</footer></article>`;
+  box.showModal();
+  $("close-report").onclick = () => box.close(); $("print-report").onclick = () => print();
+  if (s) {
+    const p = await pixels(s.img), base = paint(p, ramp(VIGOR, ...spread(p))), c = $("report-map"), [we, so, ea, no] = IMG[id].bounds, k = 5;
+    c.width = p.w * k; c.height = p.h * k * (no - so) / p.h / ((ea - we) / p.w * Math.cos(so * Math.PI / 180));
+    const g = c.getContext("2d"); g.drawImage(base, 0, 0, c.width, c.height);
+    (w ? w.patches : []).forEach((q) => { const X = (q.lon - we) / (ea - we) * c.width, Y = (no - q.lat) / (no - so) * c.height, r = c.width / 32; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fillStyle = "#c2471b"; g.fill(); g.lineWidth = r / 6; g.strokeStyle = "#fff"; g.stroke(); g.fillStyle = "#fff"; g.font = `700 ${r * 1.25}px Barlow, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(q.id, X, Y + r * .06); });
+  }
+}
+function save(file, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const csv = (rows) => rows.map((r) => r.map((v) => /[",\n]/.test(v ?? "") ? '"' + String(v).replace(/"/g, '""') + '"' : v ?? "").join(",")).join("\n");
+const allSpots = () => FIELDS.flatMap((f) => ((weakOf(f.field_id) || {}).patches || []).map((p) => ({ ...p, f: f.field_id })));
+const EXPORTS = [
+  ["Field report", () => state.field ? `One page for ${name(state.field)}, ready to print` : "One page for the field with most weak acres", report],
+  ["Scout points for a phone", () => "GPX file for map and GPS apps", () => save(D.meta.grower_slug + "-scout-points.gpx", `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Row Crop Intelligence" xmlns="http://www.topografix.com/GPX/1/1">\n${allSpots().map((p) => `<wpt lat="${p.lat}" lon="${p.lon}"><name>${esc(name(p.f))} spot ${p.id}</name><desc>${p.acres} acres, ${p.below_pct}% below field average</desc></wpt>`).join("\n")}\n</gpx>`, "application/gpx+xml")],
+  ["Scout points spreadsheet", () => "CSV of every weak spot", () => save(D.meta.grower_slug + "-scout-points.csv", csv([["field", "spot", "acres", "pct_below_field_average", "latitude", "longitude"], ...allSpots().map((p) => [p.f, p.id, p.acres, p.below_pct, p.lat, p.lon])]), "text/csv")],
+  ["Field and season spreadsheet", () => "CSV of NDVI, crop and weather by year", () => { const keys = Object.keys(D.field_years[0] || {}); save(D.meta.grower_slug + "-field-seasons.csv", csv([keys, ...D.field_years.map((r) => keys.map((k) => r[k]))]), "text/csv"); }]
+];
+function menu(open) {
+  $("export-list").hidden = !open; $("export").setAttribute("aria-expanded", open);
+  if (open) $("export-list").innerHTML = EXPORTS.map(([t, d], i) => `<button data-i="${i}">${t}<small>${esc(d())}</small></button>`).join("");
+}
+$("export").onclick = (e) => { e.stopPropagation(); menu($("export-list").hidden); };
+$("export-list").onclick = (e) => { const b = e.target.closest("button"); if (b) { menu(false); EXPORTS[+b.dataset.i][2](); } };
+addEventListener("click", (e) => { if (!e.target.closest(".menu")) menu(false); });
+
+/* ---------- draw ---------- */
+const PAGES = { compare, seasons, soil, data: dataView };
+function render(before = {}) {
+  chrome(); hideTip();
+  if (state.view !== "fields") { stop(); PAGES[state.view](); return; }
+  drawList(); inspect(); drawTimeline();
+  if (map) map.resize();
+  drawMap(before.view !== "fields" ? true : before.field !== state.field ? "fly" : false);
+  if (before.field !== state.field) $("inspect").scrollTop = 0;
+}
+let wait = 0;
+addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(() => { if (state.view !== "fields") return PAGES[state.view](); drawTimeline(); if (ready) { map.resize(); drawMap(true); } }, 120); });
+addEventListener("hashchange", () => { readHash(); render(); });
+const first = FIELDS[0] || {};
+$("grower").textContent = [D.meta.grower_name, [first.county && first.county + " County", first.state].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+readHash(); if (state.field) state.date = (peakScene(state.field) || {}).date || null;
+chrome(); if (state.view !== "fields") $("view-fields").hidden = false;
+startMap(); render();
+</script>
+</body>
+</html>
